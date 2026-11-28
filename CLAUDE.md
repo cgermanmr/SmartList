@@ -150,6 +150,7 @@ src/
 │   ├── AccountButton.tsx       # Ícono de cuenta del header (inicial con sesión; punto ámbar si falla hace > 1 h)
 │   ├── ConfirmDialog.tsx       # <dialog> de confirmación (cerrar sesión con pendientes, borrar la cuenta, eliminar)
 │   ├── DeleteProduct.tsx       # "Eliminar producto" al pie del detalle (spec 33): botón, motivo y confirmación
+│   ├── FavoriteButton.tsx      # Estrella de favorito (spec 37): solo ícono, 44 px, aria-pressed
 │   ├── NumberInput.tsx         # Input numérico sobre un valor del store (conserva el texto mientras se edita)
 │   ├── PriceChart.tsx          # Gráfico de tendencia en SVG propio
 │   ├── SpendingChart.tsx       # Gasto de 6 meses en barras de HTML; cada mes con compras es un botón que lo elige
@@ -259,11 +260,14 @@ src/
     │                           #   installName, pageTitle, iconPath y buildManifest
     ├── share.ts                # Compartir (spec 30): APP_URL, APP_DESCRIPTION, SHARE_TEXT y whatsappUrl (wa.me)
     ├── product-delete.ts       # Eliminar producto (spec 33): deleteBlockedReason y deleteMessage
+    ├── favorites.ts            # Favoritos (spec 37): isFavorite, splitFavorites (los favoritos del más reciente al
+    │                           #   más viejo y el resto en su orden) y missingFromCart
     ├── shared-cart.ts          # Compartir el carrito (spec 31): sharedFromItems, shareMessage, encodeSharedCart /
     │                           #   decodeSharedCart, findSharedPayload, sharedCartUrl, resolveSharedCart
     ├── privacy.ts              # PRIVACY_CONTACT: El Changuito · elchanguito.app@gmail.com
     ├── sync.ts                 # Sincronización pura: diffCollection, cola (enqueue/acknowledge), mergeRemote,
-    │                           #   dedupeByEan, dedupeCart, withoutSamples, pullSince, pushOrder,
+    │                           #   dedupeByEan (con el favoriteAt más reciente, spec 37), dedupeCart, withoutSamples,
+    │                           #   pullSince, pushOrder,
     │                           #   restoreUsedProducts y restoreTime (spec 33)
     ├── sync-remote.ts          # Llamadas a user_records: pushRecords (upsert de a 500), pullRows (de a 1.000)
     ├── sync-engine.ts          # Motor: cola persistida, startSync/stopSync/syncNow, primera sesión, cerrar sesión,
@@ -319,7 +323,7 @@ src/
   también con la sesión vencida. Con sesión, `syncNow` sube la cola (`upsert` a `user_records`; `acknowledge` solo
   saca lo enviado con el mismo `modifiedAt`) y baja las filas con `synced_at` posterior al cursor menos 5 min
   (`pullSince`); `mergeRemote` gana la fila salvo un pendiente local más nuevo (fechas comparadas como fechas), y
-  después `dedupeByEan` (queda el producto de `id` menor) y `dedupeCart` (un ítem por producto: el más reciente);
+  después `dedupeByEan` (queda el producto de `id` menor, con el `favoriteAt` más reciente de los duplicados: spec 37) y `dedupeCart` (un ítem por producto: el más reciente);
   lo que cambian los dedupe se encola. Lo bajado se aplica sin volver a la cola. Nunca dos vueltas a la vez.
   Disparadores: al iniciar sesión, `online`, `visibilitychange` y 2 s después del último cambio. Primera sesión
   en el teléfono: sube todo salvo los datos de ejemplo sin usar (`withoutSamples`) y baja la cuenta; otro usuario
@@ -586,6 +590,7 @@ interface Product {
   sizeUnit?: Unit;    // va junto con size: los dos o ninguno
   photo?: ProductPhoto;  // foto propia (spec 27): el archivo está en IndexedDB y, con cuenta, en el bucket privado
   origin?: ProductOrigin;  // 'sepa' | 'manual' (spec 36); opcional solo para los guardados antes de la migración
+  favoriteAt?: string;     // spec 37: ISO, cuándo se marcó como favorito; sin el campo, no es favorito
 }
 
 interface ProductPhoto {
@@ -676,6 +681,20 @@ interface CalculatorState {
   app. Con puntero táctil, al enfocar el campo o al escribir la primera letra la página sube de golpe hasta dejarlo
   arriba (solo hacia abajo), para que el teclado no tape los resultados; mientras hay texto, el área de resultados
   tiene `min-h-dvh` para que siempre se pueda subir. En la computadora no se mueve
+- **Favoritos** ([SPEC 37](specs/37-productos-favoritos.md)): estrella (`FavoriteButton`, 44 px, `aria-pressed`,
+  `aria-label="Favorito: <nombre>"`; contorno `gray-500`, marcada rellena en `primary-700`) a la derecha del nombre en
+  cada tarjeta propia, en cada fila de **En Precios Claros** (hermana del botón de la fila) y en la oferta del lector.
+  Marcar guarda `favoriteAt` (ISO) y desmarcar borra el campo (`toggleFavorite`), sin aviso. En el catálogo,
+  `favoriteSepa` marca el propio con ese EAN o lo crea con `productFromSepa` (origen `'sepa'`) ya marcado, en un solo
+  `set`, sin carrito ni aviso: sale de **En Precios Claros**. Con el buscador vacío y algún favorito, sección
+  **Favoritos** (del último marcado al primero, `splitFavorites`) y después **Tus productos** con el resto (sin ese
+  título si no queda ninguno); sin favoritos, la lista sin títulos. Con texto, una sola lista con los favoritos que
+  coinciden primero. En el encabezado de Favoritos, `.btn-secondary` (debajo del título en el celular): **Agregar
+  todos al carrito**, **Agregar los N que faltan** ("Agregar el que falta" con uno) o nada si están todos
+  (`missingFromCart`, por `productId`). Los que faltan entran en "Sin comercio", cantidad 1, con `initialCartPrice`,
+  en un solo `set` (`addItemsToCart`, que ignora los que ya están); los que ya estaban no cambian. Mientras carga la
+  referencia de alguno, **Buscando precios…** deshabilitado (`aria-busy`). Aviso "N favoritos en el carrito" (uno:
+  "<nombre> en el carrito")
 - Filtro en tiempo real (`filterProducts`): cada palabra del texto tiene que estar en el nombre, la **marca** o la
   categoría, sin distinguir mayúsculas ni acentos ("playadito" encuentra la yerba y el mate cocido de esa marca;
   "yerba playadito", la "Yerba" de marca PLAYADITO). Si el texto sin espacios son solo dígitos, también los
@@ -870,6 +889,8 @@ interface CalculatorState {
 ### Detalle de producto (`/product/[id]`)
 - Imagen de 160 px junto al nombre (centrada arriba en el celular) o el cuadro con la inicial: la foto propia
   primero, si no la del catálogo
+- Estrella de favorito a la derecha del `<h1>` ([SPEC 37](specs/37-productos-favoritos.md)); ser favorito no cambia
+  **Eliminar producto**
 - **Foto propia** ([SPEC 27](specs/27-fotos-propias.md)), debajo de la imagen y guardada enseguida: con foto, "Tu
   foto · Solo la ves vos", **Cambiar foto** y **Quitar foto** (`confirm('¿Quitar la foto?')`; vuelve la del catálogo
   o la inicial); sin foto, la atribución "Imagen: Open Food Facts (CC-BY-SA)" si la imagen es de ahí (`imageSource`)
@@ -1479,6 +1500,8 @@ prerrequisitos en [`docs/README.md`](docs/README.md). Ideas sin analizar en [`do
 - [x] Dirección con sugerencias y punto en el mapa de un comercio nuevo, en Cargar precio y en el carrito (spec 35)
 - [x] Eliminar desde su detalle un producto sin código de barras y sin compras, también en los demás dispositivos (spec 33)
 - [x] Origen de cada producto (Precios Claros o a mano): Cambiar y Quitar vínculo solo en los cargados a mano (spec 36)
+- [x] Productos favoritos: estrella en Buscar, el catálogo, el lector y el detalle; sección Favoritos arriba en Buscar
+  y Agregar todos al carrito (spec 37)
 - [ ] Supabase: tiempo real (Fase 2)
 
 ---

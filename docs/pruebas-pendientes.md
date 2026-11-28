@@ -213,6 +213,18 @@ Con una cuenta de prueba que ya tenga productos creados antes de la spec 36, en 
 - [ ] **73.** En A, el detalle de un producto agregado desde Buscar no muestra **Cambiar vínculo** ni **Quitar vínculo**;
       uno cargado a mano y vinculado después, sí.
 
+### Productos favoritos (spec 37)
+
+Con una cuenta de prueba en dos dispositivos (A: la computadora, B: el celular).
+
+- [ ] **74.** En A, marcar un producto con la estrella: después de sincronizar, en B aparece marcado y en la sección
+      **Favoritos** de Buscar.
+- [ ] **75.** En B, desmarcarlo: en A queda desmarcado y vuelve a **Tus productos**.
+- [ ] **76.** En A, sin conexión, marcar desde **En Precios Claros** un producto que B ya tiene (el mismo EAN): al
+      reconectar queda un solo producto, marcado, en los dos.
+- [ ] **77.** En el celular con red lenta: con un favorito con código, sin precio propio y fuera del carrito, **Agregar
+      todos al carrito** dice **Buscando precios…** y está deshabilitado hasta que llega la referencia.
+
 ## Resultados
 
 Pruebas del 25/11/2026 en la computadora (Chrome, build local de `dev` con la base real de Precios Claros, sin

@@ -12,8 +12,8 @@ enlazan acá con `→ spec NN` y se borran de la bandeja cuando la spec se imple
 
 ## Productos y precios
 
-- Favoritos
-- Alertas de precio bajo
+- Favoritos → [spec 37](../specs/37-productos-favoritos.md)
+- Alertas de precio bajo (sobre los favoritos de la spec 37)
 - Lector de código de barras para cargar productos y precios (Fase 3)
 - Foto del ticket para cargar una compra completa
 

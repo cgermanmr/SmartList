@@ -227,6 +227,47 @@ describe('dedupeByEan', () => {
     const local = data({ products: [product('a'), product('b'), product('c', EAN)] });
     expect(dedupeByEan(local)).toBe(local);
   });
+
+  describe('favoritos (spec 37)', () => {
+    const fav = (id: string, favoriteAt?: string): Product => ({ ...product(id, EAN), ...(favoriteAt && { favoriteAt }) });
+    const keptOf = (products: Product[]) => dedupeByEan(data({ products })).products;
+
+    it('el favorito en el que queda: conserva su marca y el mismo objeto', () => {
+      const kept = fav('a', AT);
+      const products = keptOf([fav('b'), kept]);
+      expect(products).toHaveLength(1);
+      expect(products[0]).toBe(kept);
+    });
+
+    it('el favorito en el que se va: el que queda toma su marca', () => {
+      expect(keptOf([fav('b', AT), fav('a')])[0]).toEqual({ ...product('a', EAN), favoriteAt: AT });
+    });
+
+    it('favorito en los dos: queda la marca más reciente', () => {
+      expect(keptOf([fav('b', LATER), fav('a', EARLIER)])[0].favoriteAt).toBe(LATER);
+      const kept = fav('a', LATER);
+      expect(keptOf([fav('b', EARLIER), kept])[0]).toBe(kept);
+    });
+
+    it('en ninguno: queda sin marca', () => {
+      const products = keptOf([fav('b'), fav('a')]);
+      expect(products[0]).toEqual(product('a', EAN));
+      expect('favoriteAt' in products[0]).toBe(false);
+    });
+
+    it('el cambio de marca del que queda se encola como el resto de lo que cambia el dedupe', () => {
+      const before = data({ products: [fav('b', AT), fav('a')] });
+      const records = changesToRecords(before, dedupeByEan(before), LATER);
+      expect(records.find(r => r.collection === 'products' && r.id === 'a')).toMatchObject({ deleted: false });
+      expect(records.find(r => r.collection === 'products' && r.id === 'b')).toMatchObject({ deleted: true });
+    });
+
+    it('no toca los productos de otro EAN', () => {
+      const other = { ...product('c', '7790000000024'), favoriteAt: AT };
+      const merged = dedupeByEan(data({ products: [fav('b', LATER), fav('a'), other] }));
+      expect(merged.products.find(p => p.id === 'c')).toBe(other);
+    });
+  });
 });
 
 describe('dedupeCart', () => {

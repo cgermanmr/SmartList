@@ -18,6 +18,7 @@ export interface Product {
   sizeUnit?: Unit;    // va junto con size: los dos o ninguno
   photo?: ProductPhoto;  // foto propia (spec 27); solo la ve quien la cargó
   origin?: ProductOrigin;  // spec 36: se escribe al crearlo; opcional solo para los guardados antes (withOrigins)
+  favoriteAt?: string;     // spec 37: ISO, cuándo se marcó como favorito; sin el campo, no es favorito
 }
 
 /** Comercio de un ítem del carrito: viaja dentro del ítem, sin catálogo de comercios */

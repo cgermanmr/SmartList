@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Equal, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { AddToCartButton, EditLink } from '@/components/CatalogActions';
+import FavoriteButton from '@/components/FavoriteButton';
 import NearbyStores, { NearbyLine } from '@/components/NearbyStores';
 import ProductImage from '@/components/ProductImage';
 import SepaPriceTable, { Chevron, ReferenceLine } from '@/components/SepaPriceTable';
@@ -12,6 +13,7 @@ import { useNearbyPrices } from '@/components/useNearby';
 import { useProductPhotos } from '@/components/useProductPhotos';
 import { useSepaImages } from '@/components/useSepaImages';
 import { useSepaReferenceLookup } from '@/components/useSepaReferences';
+import { isFavorite } from '@/lib/favorites';
 import { formatDayMonth, formatMoney } from '@/lib/format';
 import { groupPricesNear } from '@/lib/group';
 import { uniqueId } from '@/lib/ids';
@@ -52,6 +54,13 @@ export default function ScanOffer({ scan, onAdded, onMap }: Props) {
   const location = useStore(s => s.location);
   const addToCart = useStore(s => s.addToCart);
   const addSepaToCart = useStore(s => s.addSepaToCart);
+  const toggleFavorite = useStore(s => s.toggleFavorite);
+  const favoriteSepa = useStore(s => s.favoriteSepa);
+  // La estrella lee el producto propio del store (spec 37): el de la oferta es una copia del momento de la lectura, y
+  // uno del catálogo pasa a ser propio al marcarlo
+  const ownNow = useStore(s => s.products.find(p => (
+    scan.status === 'own' ? p.id === scan.product.id : scan.status === 'found' && p.ean === scan.ean
+  )));
   const known = scan.status === 'found' || scan.status === 'own';
   const eans = known ? [scan.ean] : [];
   const lookup = useSepaReferenceLookup(eans);
@@ -154,6 +163,18 @@ export default function ScanOffer({ scan, onAdded, onMap }: Props) {
                   ? `No tenés un producto con el código ${scan.ean} y no se pudo consultar Precios Claros.`
                   : `No tenés un producto con el código ${scan.ean}.`}
             </p>
+          )}
+          {/* Un propio se marca o desmarca; uno del catálogo se crea marcado y después se desmarca como propio */}
+          {known && (
+            <FavoriteButton
+              name={ownNow?.name ?? name}
+              favorite={ownNow !== undefined && isFavorite(ownNow)}
+              onToggle={() => {
+                if (ownNow) toggleFavorite(ownNow.id);
+                else if (scan.status === 'found') favoriteSepa(scan.product);
+              }}
+              className="-mr-2"
+            />
           )}
         </div>
         {own ? (

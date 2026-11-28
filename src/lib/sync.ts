@@ -241,13 +241,25 @@ export function dedupeByEan(data: SyncData): SyncData {
   }
   if (replace.size === 0) return data;
 
+  // Spec 37: el que queda toma la marca de favorito más reciente de los duplicados (sin ninguna, queda sin marca)
+  const favoriteByEan = new Map<string, string>();
+  for (const p of data.products) {
+    if (!p.ean || p.favoriteAt == null) continue;
+    const best = favoriteByEan.get(p.ean);
+    if (best === undefined || timeOf(p.favoriteAt) > timeOf(best)) favoriteByEan.set(p.ean, p.favoriteAt);
+  }
+  const withFavorite = (p: Product): Product => {
+    const favoriteAt = p.ean ? favoriteByEan.get(p.ean) : undefined;
+    return favoriteAt === undefined || favoriteAt === p.favoriteAt ? p : { ...p, favoriteAt };
+  };
+
   const remap = <T extends { productId: string }>(item: T): T => {
     const to = replace.get(item.productId);
     return to === undefined ? item : { ...item, productId: to };
   };
   return {
     ...data,
-    products: data.products.filter(p => !replace.has(p.id)),
+    products: data.products.filter(p => !replace.has(p.id)).map(withFavorite),
     prices: data.prices.map(remap),
     cart: data.cart.map(remap),
     purchases: data.purchases.map(purchase => (

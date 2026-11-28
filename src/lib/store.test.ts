@@ -998,3 +998,138 @@ describe('flash', () => {
     expect(useStore.getState().flash).toBeNull();
   });
 });
+
+describe('toggleFavorite', () => {
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({ products: [{ id: 'a', name: 'Leche 1L', category: 'Lácteos' }, { id: 'b', name: 'Pan' }] });
+  });
+
+  it('marca con la fecha de ahora y desmarca borrando el campo', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-28T12:00:00.000Z') });
+    useStore.getState().toggleFavorite('a');
+    vi.useRealTimers();
+    let a = useStore.getState().products[0];
+    expect(a).toEqual({ id: 'a', name: 'Leche 1L', category: 'Lácteos', favoriteAt: '2026-11-28T12:00:00.000Z' });
+    expect(saved<Product[]>(PRODUCTS_KEY)[0].favoriteAt).toBe('2026-11-28T12:00:00.000Z');
+
+    useStore.getState().toggleFavorite('a');
+    a = useStore.getState().products[0];
+    expect(a).toEqual({ id: 'a', name: 'Leche 1L', category: 'Lácteos' });
+    expect('favoriteAt' in a).toBe(false);
+    expect('favoriteAt' in saved<Product[]>(PRODUCTS_KEY)[0]).toBe(false);
+  });
+
+  it('no toca los demás productos y no muta el anterior', () => {
+    const before = useStore.getState().products;
+    useStore.getState().toggleFavorite('a');
+    const after = useStore.getState().products;
+    expect(after[1]).toBe(before[1]);
+    expect(before[0].favoriteAt).toBeUndefined();
+  });
+
+  it('un id inexistente no cambia nada', () => {
+    const before = useStore.getState();
+    before.toggleFavorite('z');
+    expect(useStore.getState()).toBe(before);
+  });
+
+  it('cambiar otro dato del producto no cambia la marca', () => {
+    useStore.getState().toggleFavorite('a');
+    const at = useStore.getState().products[0].favoriteAt;
+    useStore.getState().updateProduct('a', { name: 'Leche entera 1L', ean: undefined });
+    expect(useStore.getState().products[0].favoriteAt).toBe(at);
+  });
+});
+
+describe('favoriteSepa', () => {
+  const EAN = '7793704000911';
+  const sepa: SepaProduct = {
+    ean: EAN, description: 'YERBA MATE PLAYADITO', brand: 'PLAYADITO', size: 500, sizeUnit: 'g', banderas: 16,
+  };
+
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({ products: [{ id: 'p1', name: 'Arroz' }] });
+  });
+
+  it('sin producto propio lo crea desde el catálogo, marcado, en un solo cambio y sin tocar el carrito', () => {
+    const listener = vi.fn();
+    const stop = useStore.subscribe(listener);
+    const product = useStore.getState().favoriteSepa(sepa);
+    stop();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const s = useStore.getState();
+    expect(product).toMatchObject({ name: 'Yerba Mate', ean: EAN, brand: 'PLAYADITO', origin: 'sepa' });
+    expect(product.category).toBeUndefined();
+    expect(typeof product.favoriteAt).toBe('string');
+    expect(s.products).toEqual([{ id: 'p1', name: 'Arroz' }, product]);
+    expect(s.cart).toEqual([]);
+    expect(s.prices).toEqual([]);
+  });
+
+  it('con producto propio con ese EAN lo marca y no crea otro', () => {
+    useStore.setState({ products: [{ id: 'p1', name: 'Arroz' }, { id: 'y', name: 'Mi yerba', ean: EAN, origin: 'manual' }] });
+    const product = useStore.getState().favoriteSepa(sepa);
+    const s = useStore.getState();
+    expect(s.products).toHaveLength(2);
+    expect(product.id).toBe('y');
+    expect(s.products[1]).toMatchObject({ id: 'y', name: 'Mi yerba', origin: 'manual' });
+    expect(typeof s.products[1].favoriteAt).toBe('string');
+  });
+
+  it('encuentra el propio aunque el EAN venga en otro formato', () => {
+    useStore.setState({ products: [{ id: 'y', name: 'Mi yerba', ean: EAN }] });
+    const product = useStore.getState().favoriteSepa({ ...sepa, ean: `0${EAN}` });
+    expect(product.id).toBe('y');
+    expect(useStore.getState().products).toHaveLength(1);
+    expect(useStore.getState().products[0].favoriteAt).toBeDefined();
+  });
+
+  it('crea el producto con el EAN normalizado a GTIN-13', () => {
+    const product = useStore.getState().favoriteSepa({ ...sepa, ean: `0${EAN}` });
+    expect(product.ean).toBe(EAN);
+  });
+
+  it('si ya era favorito no cambia nada', () => {
+    useStore.setState({ products: [{ id: 'y', name: 'Mi yerba', ean: EAN, favoriteAt: '2026-11-01T10:00:00.000Z' }] });
+    const before = useStore.getState();
+    const product = before.favoriteSepa(sepa);
+    expect(useStore.getState()).toBe(before);
+    expect(product.favoriteAt).toBe('2026-11-01T10:00:00.000Z');
+  });
+});
+
+describe('addItemsToCart', () => {
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({ cart: [item('a', 50, 3, { name: 'Coto' })] });
+  });
+
+  it('agrega los nuevos en un solo cambio y saltea los que ya están', () => {
+    const before = useStore.getState().cart;
+    const listener = vi.fn();
+    const stop = useStore.subscribe(listener);
+    useStore.getState().addItemsToCart([item('a', 10), item('b', 20), item('c', 0)]);
+    stop();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const cart = useStore.getState().cart;
+    expect(cart).toHaveLength(3);
+    expect(cart[0]).toBe(before[0]);
+    expect(cart[0]).toMatchObject({ quantity: 3, price: 50, store: { name: 'Coto' } });
+    expect(cart.slice(1).map(i => i.productId)).toEqual(['b', 'c']);
+    expect(saved<CartItem[]>(CART_KEY)).toHaveLength(3);
+  });
+
+  it('un producto repetido en la lista entra una sola vez', () => {
+    useStore.getState().addItemsToCart([item('b', 20), { ...item('b', 30), id: 'otro' }]);
+    expect(useStore.getState().cart.filter(i => i.productId === 'b')).toHaveLength(1);
+  });
+
+  it('si están todos, no cambia nada', () => {
+    const before = useStore.getState();
+    before.addItemsToCart([item('a', 10)]);
+    before.addItemsToCart([]);
+    expect(useStore.getState()).toBe(before);
+  });
+});
