@@ -1,6 +1,6 @@
 # SPEC 38 — Orden por precio en Comercios cercanos
 
-> **Estado:** Aprobada
+> **Estado:** Implementada
 > **Depende de:** [SPEC 15](15-precios-y-comercios-cercanos.md), [SPEC 22](22-grupos-y-precios-compartidos.md), [SPEC 23](23-validacion-de-precios.md), [SPEC 26](26-cargar-precio-en-el-comercio.md)
 > **Fecha:** 2026-11-28
 > **Objetivo:** Que un precio propio de un comercio sin punto en el mapa se ordene por precio en la lista de comercios cercanos y que el resumen "Desde $X" tenga en cuenta los precios propios y del grupo dentro del radio.
