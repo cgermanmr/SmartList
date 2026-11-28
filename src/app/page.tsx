@@ -270,7 +270,14 @@ export default function SearchPage() {
 
         {near !== undefined && (
           <div className="mb-4">
-            <NearbyLine prices={near} approx={nearby.approx} />
+            <NearbyLine
+              prices={near}
+              approx={nearby.approx}
+              ownPrices={ownStorePrices}
+              groupPrices={groupPrices.get(product.ean ?? '')}
+              origin={location ?? undefined}
+              radiusKm={nearby.radiusKm}
+            />
             {hasStores && (
               <button
                 type="button"
@@ -456,7 +463,17 @@ export default function SearchPage() {
               renderDetails={product => {
                 // Con ubicación, el mejor precio cercano; si no (o si falla), el resumen por cadena
                 const near = nearby.get(product.ean);
-                if (near !== undefined) return <NearbyLine prices={near} approx={nearby.approx} />;
+                if (near !== undefined) {
+                  return (
+                    <NearbyLine
+                      prices={near}
+                      approx={nearby.approx}
+                      groupPrices={groupPrices.get(product.ean)}
+                      origin={location ?? undefined}
+                      radiusKm={nearby.radiusKm}
+                    />
+                  );
+                }
                 const summary = references.get(product.ean);
                 return summary && <ReferenceLine summary={summary} />;
               }}

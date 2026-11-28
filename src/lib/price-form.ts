@@ -136,23 +136,31 @@ export interface OwnNearPrice {
 }
 
 /**
- * Separa los precios propios (getRecentStorePrices) para la lista de comercios cercanos: los de un comercio con
- * coordenadas dentro del radio van mezclados con los de Precios Claros, con su distancia; el resto (sin coordenadas,
- * fuera del radio o sin ubicación) queda al final, en el mismo orden
+ * Separa los precios propios (getRecentStorePrices) para la lista de comercios cercanos (spec 38): `near`, los de un
+ * comercio con coordenadas dentro del radio, con su distancia; `unplaced`, los de un comercio sin coordenadas (se
+ * ordenan por precio con los demás, sin distancia); `far`, los de un comercio con coordenadas fuera del radio, al
+ * final. Sin ubicación o sin radio no hay distancia: todos van a `far`. Cada grupo conserva el orden recibido
  */
 export function ownPricesNear(prices: Price[], origin: LatLng | undefined, radiusKm: number | undefined):
-  { near: OwnNearPrice[]; rest: Price[] } {
+  { near: OwnNearPrice[]; unplaced: Price[]; far: Price[] } {
   const near: OwnNearPrice[] = [];
-  const rest: Price[] = [];
+  const unplaced: Price[] = [];
+  const far: Price[] = [];
   for (const price of prices) {
+    if (!origin || radiusKm === undefined) {
+      far.push(price);
+      continue;
+    }
     const { lat, lng } = priceStoreRef(price);
-    const distance = origin && radiusKm !== undefined && lat !== undefined && lng !== undefined
-      ? distanceKm(origin, { lat, lng })
-      : null;
-    if (distance !== null && distance <= radiusKm!) near.push({ price, distanceKm: distance });
-    else rest.push(price);
+    if (lat === undefined || lng === undefined) {
+      unplaced.push(price);
+      continue;
+    }
+    const distance = distanceKm(origin, { lat, lng });
+    if (distance <= radiusKm) near.push({ price, distanceKm: distance });
+    else far.push(price);
   }
-  return { near, rest };
+  return { near, unplaced, far };
 }
 
 /** El Price a registrar, con store y barrio a partir del storeRef */

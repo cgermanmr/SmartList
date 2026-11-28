@@ -49,7 +49,14 @@ export default function NearbyStoresCard({ product }: { product: Product }) {
 
       {near !== undefined && (
         <div className="mt-4">
-          <NearbyLine prices={near} approx={nearby.approx} />
+          <NearbyLine
+            prices={near}
+            approx={nearby.approx}
+            ownPrices={ownPrices}
+            groupPrices={groupPrices}
+            origin={location ?? undefined}
+            radiusKm={nearby.radiusKm}
+          />
           {Array.isArray(near) && near.length + ownPrices.length + groupNear.length > 0 && (
             <div className="mt-3">
               <NearbyStores

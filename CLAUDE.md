@@ -198,7 +198,7 @@ src/
 │   │                           #   y el link "N comercios cerca" que abre la lista
 │   ├── NearbyBranchesDialog.tsx # Modal <dialog> con los comercios del radio por distancia; tocar uno abre su mapa
 │   ├── NearbyStores.tsx        # Lista de comercios con dirección, distancia, precio y botón; precios propios dentro
-│   │                           #   del radio mezclados (spec 26); NearbyLine ("Desde $X…")
+│   │                           #   del radio y sin punto mezclados (specs 26 y 38); NearbyLine ("Desde $X…", spec 38)
 │   ├── NearbyStoresCard.tsx    # Tarjeta "Comercios cercanos" del detalle
 │   ├── BranchMap.tsx           # Modal <dialog> con el mapa (Leaflet) de un comercio o del recorrido del carrito:
 │   │                           #   marcadores, ruta a pie / en auto, "Usar mi ubicación" y "Abrir en Google Maps"
@@ -220,7 +220,9 @@ src/
     ├── unit-price.ts           # Funciones puras de la calculadora (precio unitario, promos, comparación)
     ├── price-form.ts           # Cargar precio (spec 26): PriceProductChoice, storesAtPoint, recentStores, otherStore,
     │                           #   resolvePriceProduct, priceAt, manualProductForm y manualOffer (spec 34); ownPricesNear
-    │                           #   (precios propios en Comercios cercanos)
+    │                           #   (precios propios en Comercios cercanos: near, unplaced y far, spec 38)
+    ├── nearby-stores.ts        # Comercios cercanos (spec 38): compareNearbyRows (orden de la lista) y nearbySummary
+    │                           #   ("Desde $X" entre Precios Claros, propios y del grupo dentro del radio, y N)
     ├── shelf-price.ts          # "¿Cuánto sale acá?" (spec 24): shelfComparison contra el más barato cercano (sin los
     │                           #   Dudosos del grupo) o la referencia, y contra el último precio propio; centsDiff
     ├── basket.ts               # ¿Dónde conviene el carrito?: basketLines, compareNearby, compareChains, savingsLine,
@@ -481,8 +483,8 @@ src/
   `group_prices` suma `price_id`, `product_name` y `votes` (jsonb, con el apodo, nunca el mail). **El estado se
   calcula en la app** (`priceValidation`): solo cuentan los votos cuyo monto votado es igual al actual (en centavos,
   `centsDiff`); *Validado* con 2 o más `ok` y más `ok` que `no`, *Dudoso* con 2 o más `no` y al menos tantos `no`
-  como `ok` (el empate va a Dudoso). Los Dudosos se ven pero no llevan "Más barato" en `NearbyStores` ni entran en
-  `cheapestNear` de "¿Cuánto sale acá?"; un más barato del grupo Validado suma ", validado". Cada voto llama a
+  como `ok` (el empate va a Dudoso). Los Dudosos se ven pero no llevan "Más barato" en `NearbyStores`, no entran en
+  el "Desde $X" de `NearbyLine` (spec 38) ni en `cheapestNear` de "¿Cuánto sale acá?"; un más barato del grupo Validado suma ", validado". Cada voto llama a
   `refreshGroupPrices`: las pantallas vuelven a pedir y conservan lo anterior mientras tanto (`clearGroupPrices` lo
   descarta). "Por validar" sale de `pending_validations()` (14 días, hasta
   200) filtrado con `pendingValidations` (el último de cada integrante en cada comercio por producto, sin lo votado
@@ -756,19 +758,26 @@ interface CalculatorState {
   Podés elegir tu localidad."; sin señal → "No se pudo obtener tu ubicación."; en los dos casos se abre el selector
 - **Comercios cercanos** ([SPEC 15](specs/15-precios-y-comercios-cercanos.md), con ubicación): cada resultado del
   catálogo y cada producto propio con EAN muestra "Desde $X · <cadena> — <distancia>" y "en N comercios cerca"
-  ("Sin precio en comercios cercanos" si ninguno lo tiene; "Buscando precios…" mientras tanto). Al desplegarlo
+  ("Sin precio en comercios cercanos" si ninguno lo tiene; "Buscando precios…" mientras tanto). El resumen
+  (`NearbyLine`, [SPEC 38](specs/38-orden-por-precio-en-comercios-cercanos.md), `nearbySummary`) elige el menor precio
+  entre las sucursales, los precios propios dentro del radio y los del grupo dentro del radio que no son Dudosos (a
+  igual precio, el más cerca; después sucursal, propio y grupo); uno propio o del grupo dice "Desde $X · <comercio> —
+  <distancia> · cargado por vos" / "· cargado por Ana", y N cuenta los comercios distintos (`storeKey`) de esos
+  candidatos. Al desplegarlo
   (la fila del catálogo, o "Ver comercios" en la tarjeta propia), la lista de comercios (`NearbyStores`): hasta
   10 y "Ver N más", por precio y después distancia, con dirección, distancia, precio y **Agregar**
   (`aria-label="Agregar <producto> en <comercio>"`); el más barato lleva "Más barato". En un producto propio se
   suman sus precios cargados a mano de los últimos 60 días que tienen comercio (el último de cada comercio,
   `storeKey`), con "Cargado por vos · dd/mm": los de un comercio con coordenadas **dentro del radio** (spec 26,
   `ownPricesNear`) se mezclan con los de Precios Claros por precio y distancia, con su distancia y Mapa ("Más
-  barato" cuenta también esos); los demás (sin coordenadas, fuera del radio) van al final, sin distancia ni Mapa.
+  barato" cuenta también esos); los de un comercio **sin coordenadas** (spec 38) también se ordenan por precio (a igual
+  precio, después de los que tienen distancia), sin distancia, sin Mapa y nunca con "Más barato"; los de un comercio
+  con coordenadas fuera del radio van al final. `compareNearbyRows` ordena las filas.
   Con un grupo ([SPEC 22](specs/22-grupos-y-precios-compartidos.md)), los precios del grupo de un comercio con
   coordenadas dentro del radio se mezclan igual, con "Cargado por Ana · 12/11", distancia, Mapa y Agregar (también
   en los resultados del catálogo, que abren la lista aunque solo haya precios del grupo); fuera del radio solo se
   ven en el detalle. Cada fila del grupo lleva la insignia **Validado** o **Dudoso** (spec 23); una Dudosa nunca
-  lleva "Más barato" (el más barato se elige entre las demás). `NearbyLine` resume solo Precios Claros. Pie "Precios de lista informados a Precios Claros el dd/mm/aaaa", en
+  lleva "Más barato" (el más barato se elige entre las demás). Pie "Precios de lista informados a Precios Claros el dd/mm/aaaa", en
   ámbar con más de 7 días
   - **Agregar** en un comercio: crea el producto si no existe (`addSepaToCart` con `at`) y lo deja en el carrito
     con ese comercio y ese precio; si ya estaba, suma 1 y pasa a ellos. No registra precios
@@ -1502,6 +1511,8 @@ prerrequisitos en [`docs/README.md`](docs/README.md). Ideas sin analizar en [`do
 - [x] Origen de cada producto (Precios Claros o a mano): Cambiar y Quitar vínculo solo en los cargados a mano (spec 36)
 - [x] Productos favoritos: estrella en Buscar, el catálogo, el lector y el detalle; sección Favoritos arriba en Buscar
   y Agregar todos al carrito (spec 37)
+- [x] Comercios cercanos por precio: los precios propios sin punto en el mapa entran en el orden y "Desde $X" cuenta
+  los propios y los del grupo dentro del radio (spec 38)
 - [ ] Supabase: tiempo real (Fase 2)
 
 ---

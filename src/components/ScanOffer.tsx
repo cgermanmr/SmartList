@@ -220,7 +220,16 @@ export default function ScanOffer({ scan, onAdded, onMap }: Props) {
       {/* Comercios cercanos y precios por cadena: fuera de la región status para no leerlos enteros cada vez */}
       {known && (near !== undefined || summary || askLocation) && (
         <div className="mt-3 border-t border-primary-200 pt-3">
-          {near !== undefined && <NearbyLine prices={near} approx={nearby.approx} />}
+          {near !== undefined && (
+            <NearbyLine
+              prices={near}
+              approx={nearby.approx}
+              ownPrices={ownStorePrices}
+              groupPrices={groupPrices}
+              origin={location ?? undefined}
+              radiusKm={nearby.radiusKm}
+            />
+          )}
           {showList && (
             <div className="mt-2">
               <NearbyStores

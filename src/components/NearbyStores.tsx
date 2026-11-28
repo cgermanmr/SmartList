@@ -6,6 +6,7 @@ import { formatDayMonth, formatIsoDate, formatMoney } from '@/lib/format';
 import { formatDistance, LatLng } from '@/lib/geo';
 import { GroupPrice, groupPriceNote, groupPricesNear } from '@/lib/group';
 import { Price, StoreRef } from '@/lib/models';
+import { compareNearbyRows, nearbySummary } from '@/lib/nearby-stores';
 import { ownPricesNear } from '@/lib/price-form';
 import type { ValidationStatus } from '@/lib/price-validation';
 import { isStaleDate, latestBranchDate, NearbyPrice, storeRefFromBranch } from '@/lib/sepa';
@@ -29,18 +30,35 @@ interface LineProps {
   /** Precios cercanos ya ordenados; 'loading' mientras se buscan */
   prices: NearbyPrice[] | 'loading';
   approx: boolean;
+  /** Precios cargados a mano (getRecentStorePrices): cuentan los de un comercio dentro del radio (spec 38) */
+  ownPrices?: Price[];
+  /** Precios del grupo del producto: cuentan los de un comercio dentro del radio que no son Dudosos (spec 38) */
+  groupPrices?: GroupPrice[];
+  /** Ubicación de la app y radio: para la distancia de los precios propios y del grupo */
+  origin?: LatLng;
+  radiusKm?: number;
 }
 
-/** "Desde $X · <cadena> — <distancia>" y "en N comercios cerca": el menor precio cercano (a igual precio, el más cerca) */
-export function NearbyLine({ prices, approx }: LineProps) {
+/**
+ * "Desde $X · <cadena> — <distancia>" y "en N comercios cerca": el menor precio cercano (a igual precio, el más cerca)
+ * entre Precios Claros, los precios propios y los del grupo dentro del radio; uno propio o del grupo suma
+ * " · cargado por vos" / " · cargado por <apodo>" (spec 38)
+ */
+export function NearbyLine({ prices, approx, ownPrices = [], groupPrices = [], origin, radiusKm }: LineProps) {
   if (prices === 'loading') return <span className="block text-sm text-gray-600">Buscando precios…</span>;
-  if (prices.length === 0) return <span className="block text-sm text-gray-600">Sin precio en comercios cercanos</span>;
-  const best = prices[0];
+  const summary = nearbySummary(
+    prices,
+    ownPricesNear(ownPrices, origin, radiusKm).near,
+    groupPricesNear(groupPrices, origin, radiusKm),
+  );
+  if (!summary) return <span className="block text-sm text-gray-600">Sin precio en comercios cercanos</span>;
+  const { best, count } = summary;
   return (
     <span className="block text-sm text-gray-700 break-words">
       Desde <strong className="font-semibold text-gray-900 tabular-nums">${formatMoney(best.price)}</strong>
-      {' · '}{best.branch.chain} — {distanceLabel(best.distanceKm, approx)}
-      <span className="block text-gray-600">{nearbyCount(prices.length)}</span>
+      {' · '}{best.name} — {distanceLabel(best.distanceKm, approx)}
+      {best.who && ` · cargado por ${best.who}`}
+      <span className="block text-gray-600">{nearbyCount(count)}</span>
     </span>
   );
 }
@@ -56,7 +74,8 @@ interface Props {
   approx: boolean;
   /**
    * Precios cargados a mano (getRecentStorePrices). Los de un comercio con coordenadas dentro del radio se mezclan
-   * con los de Precios Claros, con su distancia y Mapa (spec 26); los demás van al final, sin distancia
+   * con los de Precios Claros, con su distancia y Mapa (spec 26); los de un comercio sin coordenadas también se
+   * ordenan por precio, sin distancia ni "Más barato" (spec 38); los de un comercio fuera del radio van al final
    */
   ownPrices?: Price[];
   /**
@@ -110,6 +129,20 @@ function ownDetail(price: Price): string {
   return storeDetail(priceStoreRef(price));
 }
 
+/** Fila de un precio propio sin distancia (sin punto en el mapa o fuera del radio): "Cargado por vos" a la derecha */
+function ownRestRow(p: Price): Row {
+  return {
+    key: `propio-${p.id}`,
+    store: priceStoreRef(p),
+    price: p.amount,
+    detail: ownDetail(p),
+    aside: ownLabel(p),
+    distanceKm: Infinity,
+    cheapest: false,
+    mappable: false,
+  };
+}
+
 /**
  * Comercios que tienen un producto: nombre, dirección, distancia, precio y botón. Hasta 10 (o `limit`) y "Ver más"; el más barato
  * de los cercanos (empatados, todos) se marca con fondo y con texto, no solo con color. En 375 px cada fila apila
@@ -121,7 +154,8 @@ export default function NearbyStores({ id, productName, prices, approx, ownPrice
   const own = ownPricesNear(ownPrices, origin, radiusKm);
   const group = groupPricesNear(groupPrices, origin, radiusKm);
 
-  // Sucursales y precios propios dentro del radio, por precio y después distancia
+  // Sucursales, precios propios y del grupo dentro del radio y precios propios sin punto en el mapa (spec 38), por
+  // precio y después distancia; a igual precio, los sin punto (sin distancia) van después
   const near: Row[] = [
     ...prices.map(p => ({
       key: p.branch.id,
@@ -156,22 +190,16 @@ export default function NearbyStores({ id, productName, prices, approx, ownPrice
       cheapest: false,
       mappable: true,
     })),
-  ].sort((a, b) => a.price - b.price || a.distanceKm - b.distanceKm || a.key.localeCompare(b.key));
-  // Los del grupo Dudosos no cuentan para "Más barato": el más barato se elige entre los demás (spec 23)
-  const lowest = near.find(row => row.validation !== 'dudoso')?.price;
+    ...own.unplaced.map(ownRestRow),
+  ].sort(compareNearbyRows);
+  // "Más barato" solo entre las filas con distancia; los del grupo Dudosos no cuentan (spec 23)
+  const counts = (row: Row) => Number.isFinite(row.distanceKm) && row.validation !== 'dudoso';
+  const lowest = near.find(counts)?.price;
 
+  // Los precios propios de un comercio con punto fuera del radio, al final
   const rows: Row[] = [
-    ...near.map(row => ({ ...row, cheapest: row.validation !== 'dudoso' && row.price === lowest })),
-    ...own.rest.map(p => ({
-      key: `propio-${p.id}`,
-      store: priceStoreRef(p),
-      price: p.amount,
-      detail: ownDetail(p),
-      aside: ownLabel(p),
-      distanceKm: Infinity,
-      cheapest: false,
-      mappable: false,
-    })),
+    ...near.map(row => ({ ...row, cheapest: counts(row) && row.price === lowest })),
+    ...own.far.map(ownRestRow),
   ];
   const visible = showAll ? rows : rows.slice(0, limit);
   const hidden = rows.length - visible.length;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { distanceKm } from './geo';
 import { Price, Product, Purchase } from './models';
 import {
   manualOffer, manualProductForm, otherStore, ownPricesNear, priceAt, recentStores, resolvePriceProduct, storesAtPoint,
@@ -301,17 +302,39 @@ describe('ownPricesNear', () => {
   }
 
   const inside = price('in', { name: 'Super Luna', lat: kmNorth(1), lng: origin.lng });
+  const edge = price('edge', { name: 'Borde', lat: kmNorth(3), lng: origin.lng });
   const outside = price('out', { name: 'Kiosco', lat: kmNorth(4), lng: origin.lng });
+  const noPoint = price('nopoint', { name: 'Almacén Juan', barrio: 'Almagro' });
   const old = price('old');
 
-  it('los de un comercio con coordenadas dentro del radio van con su distancia; el resto al final', () => {
-    const { near, rest } = ownPricesNear([old, inside, outside], origin, 3);
+  it('los de un comercio con coordenadas dentro del radio van con su distancia', () => {
+    const { near } = ownPricesNear([old, inside, outside], origin, 3);
     expect(near.map(n => n.price.id)).toEqual(['in']);
     expect(near[0].distanceKm).toBeCloseTo(1, 2);
-    expect(rest.map(p => p.id)).toEqual(['old', 'out']);
   });
 
-  it('sin ubicación, todos al final', () => {
-    expect(ownPricesNear([inside, old], undefined, undefined)).toEqual({ near: [], rest: [inside, old] });
+  it('a una distancia igual al radio, entra', () => {
+    const radius = distanceKm(origin, { lat: edge.storeRef!.lat!, lng: origin.lng });
+    const { near } = ownPricesNear([edge], origin, radius);
+    expect(near.map(n => n.price.id)).toEqual(['edge']);
+  });
+
+  it('sin coordenadas va a unplaced, también un precio de antes de la spec 26 (sin storeRef)', () => {
+    const { unplaced } = ownPricesNear([inside, noPoint, outside, old], origin, 3);
+    expect(unplaced.map(p => p.id)).toEqual(['nopoint', 'old']);
+  });
+
+  it('con coordenadas fuera del radio va a far, en su orden', () => {
+    const far2 = price('out2', { name: 'Lejos', lat: kmNorth(10), lng: origin.lng });
+    const { far } = ownPricesNear([far2, inside, outside], origin, 3);
+    expect(far.map(p => p.id)).toEqual(['out2', 'out']);
+  });
+
+  it('sin ubicación, todos a far', () => {
+    expect(ownPricesNear([inside, old], undefined, undefined)).toEqual({ near: [], unplaced: [], far: [inside, old] });
+  });
+
+  it('sin radio, todos a far', () => {
+    expect(ownPricesNear([noPoint], origin, undefined)).toEqual({ near: [], unplaced: [], far: [noPoint] });
   });
 });
