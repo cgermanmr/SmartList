@@ -1,4 +1,4 @@
-import type { CartItem, Product } from './models';
+import type { Product } from './models';
 
 // ── Productos favoritos (spec 37) ───────────────────
 
@@ -15,12 +15,6 @@ export function splitFavorites(products: Product[]): { favorites: Product[]; res
   // sort es estable: a igual fecha queda el orden recibido
   favorites.sort((a, b) => favoriteTime(b) - favoriteTime(a));
   return { favorites, rest };
-}
-
-/** Los favoritos sin ítem en el carrito (por productId), en el mismo orden */
-export function missingFromCart(favorites: Product[], cart: CartItem[]): Product[] {
-  const inCart = new Set(cart.map(i => i.productId));
-  return favorites.filter(p => !inCart.has(p.id));
 }
 
 function favoriteTime(p: Product): number {

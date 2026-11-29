@@ -4,6 +4,10 @@
 > **Depende de:** [SPEC 18](18-agregar-al-carrito-sin-alta.md), [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 24](24-comercios-cercanos-en-el-lector.md), [SPEC 29](29-buscador-fijo-en-buscar.md), [SPEC 36](36-vinculo-solo-en-productos-a-mano.md)
 > **Fecha:** 2026-11-27
 > **Objetivo:** Marcar productos como favoritos con una estrella y tenerlos arriba en Buscar, con un botón para pasar al carrito los que faltan.
+>
+> **Nota:** la [SPEC 39](39-pagina-de-favoritos.md) quitó de Buscar la sección **Favoritos**, el título **Tus
+> productos** y el botón **Agregar todos al carrito** (con `missingFromCart` y `addItemsToCart`): los favoritos tienen
+> su propia pestaña y en Buscar siguen primero, en una sola lista sin títulos.
 
 ## Por qué existe esta spec
 

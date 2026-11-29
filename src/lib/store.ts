@@ -40,6 +40,8 @@ export interface AppState {
   deleteProduct: (id: string) => boolean;
   /** Marca (favoriteAt = ahora) o desmarca (sin el campo) un producto propio (spec 37) */
   toggleFavorite: (id: string) => void;
+  /** Vuelve a marcar el producto con esa fecha (Deshacer, spec 39); no hace nada si el producto no existe */
+  restoreFavorite: (id: string, favoriteAt: string) => void;
   /**
    * Marca como favorito el producto propio con ese EAN o, si no hay, lo crea marcado con productFromSepa, en un solo
    * cambio (spec 37). No toca el carrito ni los precios. Devuelve el producto propio
@@ -57,8 +59,6 @@ export interface AppState {
    * Devuelve el producto propio
    */
   addSepaToCart: (sepa: SepaProduct, reference?: number, at?: { store?: StoreRef; price: number }) => Product;
-  /** Agrega esos ítems en un solo cambio (spec 37); los productId que ya están en el carrito se ignoran */
-  addItemsToCart: (items: CartItem[]) => void;
   removeFromCart: (itemId: string) => void;
   /** El checkout de un grupo saca solo sus ítems */
   removeCartItems: (itemIds: string[]) => void;
@@ -154,6 +154,11 @@ export const useStore = create<AppState>()((set, get) => ({
     }));
   },
 
+  restoreFavorite: (id, favoriteAt) => {
+    if (!get().products.some(p => p.id === id)) return;
+    set(s => ({ products: s.products.map(p => p.id === id ? { ...p, favoriteAt } : p) }));
+  },
+
   favoriteSepa: sepa => {
     const ean = toGtin13(sepa.ean) ?? sepa.ean;
     const own = get().products.find(p => p.ean === ean);
@@ -200,17 +205,6 @@ export const useStore = create<AppState>()((set, get) => ({
       ...(at?.store && { store: at.store }),
     });
     return product;
-  },
-
-  addItemsToCart: items => {
-    const inCart = new Set(get().cart.map(i => i.productId));
-    const added: CartItem[] = [];
-    for (const item of items) {
-      if (inCart.has(item.productId)) continue;
-      inCart.add(item.productId);
-      added.push(item);
-    }
-    if (added.length > 0) set(s => ({ cart: [...s.cart, ...added] }));
   },
 
   removeFromCart: itemId => set(s => ({ cart: s.cart.filter(i => i.id !== itemId) })),

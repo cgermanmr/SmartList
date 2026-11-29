@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isFavorite, missingFromCart, splitFavorites } from './favorites';
-import type { CartItem, Product } from './models';
+import { isFavorite, splitFavorites } from './favorites';
+import type { Product } from './models';
 
 const product = (id: string, favoriteAt?: string): Product => ({ id, name: `Producto ${id}`, favoriteAt });
-
-const item = (productId: string): CartItem => ({
-  id: `c${productId}`, productId, productName: `Producto ${productId}`, price: 100, quantity: 1, subtotal: 100,
-});
 
 describe('isFavorite', () => {
   it('con favoriteAt es favorito; sin el campo, no', () => {
@@ -51,25 +47,5 @@ describe('splitFavorites', () => {
     const products = [product('1', '2026-11-01T10:00:00.000Z'), product('2', '2026-11-20T10:00:00.000Z')];
     splitFavorites(products);
     expect(products.map(p => p.id)).toEqual(['1', '2']);
-  });
-});
-
-describe('missingFromCart', () => {
-  const favorites = [product('1', 'a'), product('2', 'b'), product('3', 'c')];
-
-  it('ninguno en el carrito: todos, en el mismo orden', () => {
-    expect(missingFromCart(favorites, []).map(p => p.id)).toEqual(['1', '2', '3']);
-  });
-
-  it('algunos en el carrito: solo los que faltan', () => {
-    expect(missingFromCart(favorites, [item('2'), item('9')]).map(p => p.id)).toEqual(['1', '3']);
-  });
-
-  it('todos en el carrito: ninguno', () => {
-    expect(missingFromCart(favorites, [item('3'), item('1'), item('2')])).toEqual([]);
-  });
-
-  it('sin favoritos: ninguno', () => {
-    expect(missingFromCart([], [item('1')])).toEqual([]);
   });
 });

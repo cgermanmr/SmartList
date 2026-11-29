@@ -119,6 +119,7 @@ src/
 │   ├── purchases/page.tsx      # Historial de compras, Repetir compra, tarjeta del gasto del mes (link a /gastos)
 │   ├── gastos/page.tsx         # Panel de gasto mensual: selector de mes, resumen, gráfico y desgloses
 │   ├── calculadora/page.tsx    # Calculadora de precio unitario
+│   ├── favoritos/page.tsx      # Favoritos (spec 39): filtro, ProductCard de cada favorito y Deshacer al desmarcar
 │   ├── cuenta/                 # page.tsx (sesión, estado de la sincronización, sección Grupo y Por validar (N), cerrar sesión, borrar
 │   │                           #   la cuenta) + SignInForm.tsx (Google o mail → código de 6 dígitos; redirectTo, title)
 │   ├── grupo/                  # page.tsx (estados: sin Supabase, sin sesión, cargando, error) + CreateGroup.tsx
@@ -151,6 +152,8 @@ src/
 │   ├── ConfirmDialog.tsx       # <dialog> de confirmación (cerrar sesión con pendientes, borrar la cuenta, eliminar)
 │   ├── DeleteProduct.tsx       # "Eliminar producto" al pie del detalle (spec 33): botón, motivo y confirmación
 │   ├── FavoriteButton.tsx      # Estrella de favorito (spec 37): solo ícono, 44 px, aria-pressed
+│   ├── ProductCard.tsx         # Tarjeta de un producto propio de Buscar y Favoritos (spec 39): recibe lo consultado
+│   │                           #   por la pantalla (estadísticas, carrito, comercios cercanos, grupo, imagen) y las acciones
 │   ├── NumberInput.tsx         # Input numérico sobre un valor del store (conserva el texto mientras se edita)
 │   ├── PriceChart.tsx          # Gráfico de tendencia en SVG propio
 │   ├── SpendingChart.tsx       # Gasto de 6 meses en barras de HTML; cada mes con compras es un botón que lo elige
@@ -262,8 +265,8 @@ src/
     │                           #   installName, pageTitle, iconPath y buildManifest
     ├── share.ts                # Compartir (spec 30): APP_URL, APP_DESCRIPTION, SHARE_TEXT y whatsappUrl (wa.me)
     ├── product-delete.ts       # Eliminar producto (spec 33): deleteBlockedReason y deleteMessage
-    ├── favorites.ts            # Favoritos (spec 37): isFavorite, splitFavorites (los favoritos del más reciente al
-    │                           #   más viejo y el resto en su orden) y missingFromCart
+    ├── favorites.ts            # Favoritos (spec 37): isFavorite y splitFavorites (los favoritos del más reciente al
+    │                           #   más viejo y el resto en su orden)
     ├── shared-cart.ts          # Compartir el carrito (spec 31): sharedFromItems, shareMessage, encodeSharedCart /
     │                           #   decodeSharedCart, findSharedPayload, sharedCartUrl, resolveSharedCart
     ├── privacy.ts              # PRIVACY_CONTACT: El Changuito · elchanguito.app@gmail.com
@@ -562,12 +565,13 @@ Al leer de localStorage, `Price.date` vuelve como **string**: siempre comparar c
 | Path | Archivo | Nav | Función |
 |---|---|---|---|
 | `/` | `app/page.tsx` | Buscar | Búsqueda de productos |
+| `/favoritos` | `app/favoritos/page.tsx` | Favoritos | Los productos favoritos, con filtro (spec 39) |
 | `/upload` | `app/upload/page.tsx` | Cargar | Cargar precio o producto nuevo; `?tab=producto&ean=…` |
 | `/cart` | `app/cart/page.tsx` | Carrito | Carrito y checkout |
 | `/cart/compartido` | `app/cart/compartido/page.tsx` | Carrito | Vista previa de un carrito o una compra compartidos (datos en el `#`) |
 | `/purchases` | `app/purchases/page.tsx` | Historial | Historial de compras |
 | `/gastos` | `app/gastos/page.tsx` | Historial | Panel de gasto mensual (se abre desde Historial) |
-| `/calculadora` | `app/calculadora/page.tsx` | Calculadora | Comparar presentaciones por precio unitario |
+| `/calculadora` | `app/calculadora/page.tsx` | Calcular | Comparar presentaciones por precio unitario |
 | `/product/[id]` | `app/product/[id]/page.tsx` | — | Detalle del producto |
 | `/cuenta` | `app/cuenta/page.tsx` | — (ícono del header) | Entrar, estado de la sincronización, salir, borrar la cuenta |
 | `/grupo` | `app/grupo/page.tsx` | — (desde Cuenta) | Crear un grupo o, con grupo, invitar, integrantes, apodo, compartir, salir |
@@ -688,15 +692,10 @@ interface CalculatorState {
   cada tarjeta propia, en cada fila de **En Precios Claros** (hermana del botón de la fila) y en la oferta del lector.
   Marcar guarda `favoriteAt` (ISO) y desmarcar borra el campo (`toggleFavorite`), sin aviso. En el catálogo,
   `favoriteSepa` marca el propio con ese EAN o lo crea con `productFromSepa` (origen `'sepa'`) ya marcado, en un solo
-  `set`, sin carrito ni aviso: sale de **En Precios Claros**. Con el buscador vacío y algún favorito, sección
-  **Favoritos** (del último marcado al primero, `splitFavorites`) y después **Tus productos** con el resto (sin ese
-  título si no queda ninguno); sin favoritos, la lista sin títulos. Con texto, una sola lista con los favoritos que
-  coinciden primero. En el encabezado de Favoritos, `.btn-secondary` (debajo del título en el celular): **Agregar
-  todos al carrito**, **Agregar los N que faltan** ("Agregar el que falta" con uno) o nada si están todos
-  (`missingFromCart`, por `productId`). Los que faltan entran en "Sin comercio", cantidad 1, con `initialCartPrice`,
-  en un solo `set` (`addItemsToCart`, que ignora los que ya están); los que ya estaban no cambian. Mientras carga la
-  referencia de alguno, **Buscando precios…** deshabilitado (`aria-busy`). Aviso "N favoritos en el carrito" (uno:
-  "<nombre> en el carrito")
+  `set`, sin carrito ni aviso: sale de **En Precios Claros**. Una sola lista sin títulos, con el buscador vacío o con
+  texto: los favoritos que coinciden primero (del último marcado al primero, `splitFavorites`) y después el resto en
+  su orden ([SPEC 39](specs/39-pagina-de-favoritos.md): la sección Favoritos y **Agregar todos al carrito** de la
+  spec 37 se quitaron; los favoritos tienen su página). Cada tarjeta propia es un `ProductCard`
 - Filtro en tiempo real (`filterProducts`): cada palabra del texto tiene que estar en el nombre, la **marca** o la
   categoría, sin distinguir mayúsculas ni acentos ("playadito" encuentra la yerba y el mate cocido de esa marca;
   "yerba playadito", la "Yerba" de marca PLAYADITO). Si el texto sin espacios son solo dígitos, también los
@@ -1100,6 +1099,23 @@ interface CalculatorState {
   sesión, "Entrá con tu cuenta para validar precios" con **Entrar**; sin grupo, "Unite a un grupo para validar
   precios" con **Ir al grupo**; "Cargando…"; si falla, "No se pudo cargar" con **Reintentar**
 
+### Favoritos (`/favoritos`, [SPEC 39](specs/39-pagina-de-favoritos.md))
+- Pestaña **Favoritos** (ícono `Star`) después de Buscar. `<h1>` "Favoritos" y debajo la `LocationBar`
+- Sin ningún favorito: la estrella en una píldora `primary-100`, "Todavía no tenés favoritos", "Tocá la estrella de un
+  producto en Buscar para tenerlo acá." y **Ir a Buscar** (`.btn-secondary`), sin filtro
+- Con favoritos: el filtro (`type="search"`, "Filtrar favoritos", ícono `Search` adentro) con `filterProducts` (nombre,
+  marca, categoría y EAN, como Buscar) y los que pasan, del último marcado al primero (`splitFavorites`), con la misma
+  tarjeta de Buscar (`ProductCard`) en la misma grilla. Sin coincidencias: "Ningún favorito coincide con "<texto>"". No
+  muestra resultados de Precios Claros
+- Las consultas de Buscar con los EAN de los favoritos visibles, una de cada una: referencias de los que no tienen
+  precio propio (**Añadir Carrito** y "Buscando precio…"), comercios cercanos, precios del grupo con ubicación,
+  imágenes y fotos. Un `BranchMap` para toda la página. Agregar (sin comercio o en un comercio) muestra "<nombre> en el
+  carrito" (3 s)
+- **Desmarcar** la estrella saca la tarjeta enseguida y muestra el aviso fijo "<nombre> ya no es favorito" con
+  **Deshacer** (`accent-400`, 44 px, `pointer-events-auto`) durante 5 s. **Deshacer** llama a `restoreFavorite(id,
+  favoriteAt)` con la fecha que tenía: vuelve a su lugar (si el producto ya no existe, no hace nada). Un aviso a la
+  vez: otro desmarcado o un "en el carrito" lo reemplazan. Al ocultarse la página con `<Activity>` el aviso se quita
+
 ### Calculadora de precio unitario (`/calculadora`)
 - Herramienta independiente: no lee ni modifica productos, precios, carrito ni compras
 - Magnitud fija por comparación: **Peso** (`g`, `kg`), **Volumen** (`ml`, `l`) o **Unidades** (`u`); al cambiarla, todas las unidades pasan a la de defecto (`g`, `ml`, `u`) y se conservan precios, cantidades y promos
@@ -1120,7 +1136,8 @@ interface CalculatorState {
 - **Vista previa del link** (Open Graph): `metadataBase` de producción, título, `APP_DESCRIPTION` y
   `opengraph-image.tsx` (estática; lo importante en el cuadrado central de 630 px). Sin `og:url` ni canonical: un link
   a otra página conserva su dirección. En la preview, `og:image` apunta a producción
-- **Navegación**: en el celular, barra inferior de 5 pestañas de igual ancho (ícono sobre etiqueta de 11 px), último
+- **Navegación**: en el celular, barra inferior de 6 pestañas de igual ancho (~62 px a 375 px; ícono sobre etiqueta de
+  11 px): Buscar, Favoritos, Cargar, Carrito, Historial y Calcular ("Calculadora" no entraba, spec 39). Último
   hijo del layout (`order-last`, no `position: fixed`); desde `md` va arriba, debajo del header. La activa lleva
   `aria-current="page"`, color `primary-700` y una píldora `primary-100` detrás del ícono; en `/product/[id]` ninguna
 - **Contador del carrito** (`CartBadge`) en amarillo sobre el ícono de su pestaña; "99+" si pasa de 99
@@ -1509,10 +1526,12 @@ prerrequisitos en [`docs/README.md`](docs/README.md). Ideas sin analizar en [`do
 - [x] Dirección con sugerencias y punto en el mapa de un comercio nuevo, en Cargar precio y en el carrito (spec 35)
 - [x] Eliminar desde su detalle un producto sin código de barras y sin compras, también en los demás dispositivos (spec 33)
 - [x] Origen de cada producto (Precios Claros o a mano): Cambiar y Quitar vínculo solo en los cargados a mano (spec 36)
-- [x] Productos favoritos: estrella en Buscar, el catálogo, el lector y el detalle; sección Favoritos arriba en Buscar
-  y Agregar todos al carrito (spec 37)
+- [x] Productos favoritos: estrella en Buscar, el catálogo, el lector y el detalle; los favoritos primero en Buscar
+  (spec 37)
 - [x] Comercios cercanos por precio: los precios propios sin punto en el mapa entran en el orden y "Desde $X" cuenta
   los propios y los del grupo dentro del radio (spec 38)
+- [x] Página Favoritos en su propia pestaña, con filtro y Deshacer al desmarcar; "Calculadora" pasa a "Calcular" en la
+  barra (spec 39)
 - [ ] Supabase: tiempo real (Fase 2)
 
 ---

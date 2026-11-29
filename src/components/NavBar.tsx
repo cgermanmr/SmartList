@@ -1,17 +1,19 @@
 'use client';
 
-import { Calculator, CirclePlus, LucideIcon, ReceiptText, Search, ShoppingCart } from 'lucide-react';
+import { Calculator, CirclePlus, LucideIcon, ReceiptText, Search, ShoppingCart, Star } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import CartBadge from '@/components/CartBadge';
 
 // `match`: otras rutas en las que la pestaña queda activa (Gastos se abre desde Historial, spec 03)
 const LINKS: { href: string; label: string; icon: LucideIcon; match?: string[] }[] = [
-  { href: '/',            label: 'Buscar',      icon: Search       },
-  { href: '/upload',      label: 'Cargar',      icon: CirclePlus   },
-  { href: '/cart',        label: 'Carrito',     icon: ShoppingCart },
-  { href: '/purchases',   label: 'Historial',   icon: ReceiptText, match: ['/gastos'] },
-  { href: '/calculadora', label: 'Calculadora', icon: Calculator   },
+  { href: '/',            label: 'Buscar',    icon: Search       },
+  { href: '/favoritos',   label: 'Favoritos', icon: Star         },
+  { href: '/upload',      label: 'Cargar',    icon: CirclePlus   },
+  { href: '/cart',        label: 'Carrito',   icon: ShoppingCart },
+  { href: '/purchases',   label: 'Historial', icon: ReceiptText, match: ['/gastos'] },
+  // "Calcular": con 6 pestañas a 375 px, "Calculadora" no entra (spec 39)
+  { href: '/calculadora', label: 'Calcular',  icon: Calculator   },
 ];
 
 function matchesRoute(href: string, pathname: string) {
