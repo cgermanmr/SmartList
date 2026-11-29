@@ -1,6 +1,6 @@
 # SPEC 39 — Página de favoritos
 
-> **Estado:** Aprobada
+> **Estado:** Implementada
 > **Depende de:** [SPEC 15](15-precios-y-comercios-cercanos.md), [SPEC 19](19-restyling-base-y-navegacion.md), [SPEC 37](37-productos-favoritos.md)
 > **Fecha:** 2026-11-28
 > **Objetivo:** Una pestaña **Favoritos** en la barra de navegación, con su ícono, que abre una página con todos los productos favoritos.
