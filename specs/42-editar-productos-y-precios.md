@@ -1,6 +1,6 @@
 # SPEC 42 — Editar productos y precios
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 23](23-validacion-de-precios.md), [SPEC 26](26-cargar-precio-en-el-comercio.md), [SPEC 27](27-fotos-propias.md), [SPEC 33](33-eliminar-producto.md), [SPEC 36](36-vinculo-solo-en-productos-a-mano.md), [SPEC 40](40-mis-aportes-y-editar-comercios.md), [SPEC 41](41-cargar-en-un-comercio.md)
 > **Fecha:** 2026-11-29
 > **Objetivo:** Editar un producto cargado a mano y editar o borrar cualquier precio propio, desde Mis aportes, la página del comercio y el detalle del producto, con un modal para cada uno.
