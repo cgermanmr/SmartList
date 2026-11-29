@@ -1,6 +1,6 @@
 # SPEC 41 — Cargar en un comercio
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** [SPEC 11](11-lector-codigo-de-barras.md), [SPEC 24](24-comercios-cercanos-en-el-lector.md), [SPEC 26](26-cargar-precio-en-el-comercio.md), [SPEC 34](34-cargar-producto-a-mano.md), [SPEC 35](35-direccion-y-punto-del-comercio.md), [SPEC 40](40-mis-aportes-y-editar-comercios.md)
 > **Fecha:** 2026-11-29
 > **Objetivo:** Una pantalla de carga seguida en la que, con un comercio elegido, se lee o busca un producto tras otro y se le carga el precio (o se lo da de alta si no aparece), con la lista de lo cargado en la visita.
