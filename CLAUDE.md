@@ -126,11 +126,14 @@ src/
 │   │                           #   (sin grupo) + GroupView.tsx (nombre, Por validar (N), invitar, integrantes, apodo,
 │   │                           #   Compartir mis precios, salir); unirse/: page.tsx (Suspense) + JoinGroup.tsx
 │   │                           #   (useSearchParams); validar/page.tsx: Por validar (spec 23)
-│   ├── mis-aportes/            # Mis aportes (spec 40): page.tsx (pestañas con contador, aviso de flash) + StoresTab.tsx,
-│   │                           #   ProductsTab.tsx, PricesTab.tsx y ui.tsx (BackLink, FilterField, OriginPill, EmptyList,
-│   │                           #   ShowMore, useNotice, BottomNotice); comercio/: page.tsx (Suspense) + StorePage.tsx
-│   │                           #   (useSearchParams: ?k=<storeKey>; encabezado, Editar, Mapa, Eliminar, productos
-│   │                           #   desplegables) + EditStoreDialog.tsx (OtherStoreForm con initial, juntar, aviso del grupo)
+│   ├── mis-aportes/            # Mis aportes (spec 40): page.tsx (pestañas con contador, aviso de flash, modales de editar
+│   │                           #   producto y precio: spec 42) + StoresTab.tsx, ProductsTab.tsx (Editar en los cargados a
+│   │                           #   mano), PricesTab.tsx (Editar y Borrar) y ui.tsx (BackLink, FilterField, OriginPill,
+│   │                           #   EmptyList, ShowMore, ROW_ICON_BUTTON, ROW_DELETE_BUTTON); comercio/: page.tsx (Suspense)
+│   │                           #   + StorePage.tsx (useSearchParams: ?k=<storeKey>; encabezado, Editar, Mapa, Eliminar,
+│   │                           #   productos desplegables con Editar y Borrar en cada precio y Editar producto; el aviso y
+│   │                           #   borrar precios viven en la página) + EditStoreDialog.tsx (OtherStoreForm con initial,
+│   │                           #   juntar, aviso del grupo)
 │   ├── cargar-en/              # Cargar en un comercio (spec 41): page.tsx (Suspense) + LoadVisit.tsx (useSearchParams:
 │   │                           #   ?ean=&monto=; sin visita, PriceStorePicker; con visita, VisitBar fija, producto, contexto
 │   │                           #   del precio, Precio y Guardar, avisos con Deshacer) + VisitList.tsx (Cargados ahora:
@@ -159,7 +162,15 @@ src/
 │   ├── useNow.ts               # Reloj compartido cada 30 s (0 en el prerender) para "hace N min"
 │   ├── AccountButton.tsx       # Ícono de cuenta del header (inicial con sesión; punto ámbar si falla hace > 1 h)
 │   ├── ConfirmDialog.tsx       # <dialog> de confirmación (cerrar sesión con pendientes, borrar la cuenta, eliminar)
-│   ├── DeleteProduct.tsx       # "Eliminar producto" al pie del detalle (spec 33): botón, motivo y confirmación
+│   ├── DeleteProduct.tsx       # "Eliminar producto" al pie del detalle (spec 33) y del modal Editar producto (spec 42:
+│   │                           #   onDeleted se queda en la página, inDialog): botón, motivo y confirmación
+│   ├── BottomNotice.tsx        # Aviso fijo abajo (specs 40 y 42): useNotice(heading) (3 s, o 5 s con Deshacer; el foco
+│   │                           #   pasa a Deshacer y, si se va con él, al <h1>) y BottomNotice
+│   ├── EditPriceDialog.tsx     # Modal "Editar precio" (spec 42): monto, día y comercio (PriceStorePicker), aviso de votos y
+│   │                           #   Borrar; usePriceDelete (borrar con Deshacer, el foco de vuelta a Borrar),
+│   │                           #   focusHeadingIfLost y los aria-label de las filas
+│   ├── EditProductDialog.tsx   # Modal "Editar producto" (spec 42): nombre, marca, presentación, categoría y foto propia
+│   │                           #   (la que tiene, una nueva o ninguna) y Eliminar producto al pie
 │   ├── FavoriteButton.tsx      # Estrella de favorito (spec 37): solo ícono, 44 px, aria-pressed
 │   ├── ProductCard.tsx         # Tarjeta de un producto propio de Buscar y Favoritos (spec 39): recibe lo consultado
 │   │                           #   por la pantalla (estadísticas, carrito, comercios cercanos, grupo, imagen) y las acciones
@@ -236,7 +247,9 @@ src/
     ├── unit-price.ts           # Funciones puras de la calculadora (precio unitario, promos, comparación)
     ├── price-form.ts           # Cargar precio (spec 26): PriceProductChoice, storesAtPoint, recentStores, otherStore,
     │                           #   resolvePriceProduct, priceAt, manualProductForm y manualOffer (spec 34); ownPricesNear
-    │                           #   (precios propios en Comercios cercanos: near, unplaced y far, spec 38)
+    │                           #   (precios propios en Comercios cercanos: near, unplaced y far, spec 38); editar un precio
+    │                           #   (spec 42): priceDay, withDay (otro día a la misma hora, nunca futuro), priceStoreOrNull
+    │                           #   y editedPrice
     ├── nearby-stores.ts        # Comercios cercanos (spec 38): compareNearbyRows (orden de la lista) y nearbySummary
     │                           #   ("Desde $X" entre Precios Claros, propios y del grupo dentro del radio, y N)
     ├── shelf-price.ts          # "¿Cuánto sale acá?" (spec 24): shelfComparison contra el más barato cercano (sin los
@@ -305,7 +318,7 @@ src/
     │                           #   (getSepaImages, con caché; imageSource)
     ├── product-form.ts         # Formulario de producto: checkEan, formFromSepa, productFromForm, sepaLinkChanges, categorySuggestions;
     │                           #   productFromSepa (producto propio desde el catálogo, sin categoría); origen (spec 36):
-    │                           #   inferOrigin, withOrigins, isFromSepa
+    │                           #   inferOrigin, withOrigins, isFromSepa; editar (spec 42): formFromProduct y editedProduct
     └── *.test.ts               # Tests de Vitest junto a cada módulo
 ```
 
@@ -380,8 +393,19 @@ src/
   clave. `startVisit` en el mismo `storeKey` sigue la que está. `saveVisitPrice(price, replaceId?)` guarda el precio o
   cambia monto y fecha del de hoy en ese comercio (`todayPriceAt`, el más reciente) y suma el id a la visita, en **un solo
   `set`**; `deletePrice` (general, también para la spec 42) lo saca de la visita; `restoreVisitPrice` lo vuelve a poner en
-  su posición (Deshacer). `editStore` cambia `visit.store` si tiene una de las claves editadas y `deleteStore` termina la
+  su posición (Deshacer, con `restorePrice`). `editStore` cambia `visit.store` si tiene una de las claves editadas y `deleteStore` termina la
   visita de ese comercio. `resetUserData` y `forgetAccount` (cuenta borrada desde otro dispositivo) también la borran
+- **Editar productos y precios** ([SPEC 42](specs/42-editar-productos-y-precios.md)) — `editProduct(id, product)`
+  reemplaza el producto y pasa el nombre a `productName` de su ítem del carrito en **un solo `set`** (las compras guardan
+  el nombre con el que se compró). Solo los cargados a mano (`!isFromSepa`) tienen Editar; el modal no toca `ean`,
+  `origin`, `favoriteAt` ni `image` (`editedProduct`: campos vacíos sin la clave; sin cambios, `null` y no se guarda). La
+  foto nueva sigue la regla de la spec 27: `savePhoto`, el producto con `photo` y después `discardPhoto` de la anterior.
+  `editPrice(id, price)` reemplaza el precio (`editedPrice`: un comercio nuevo como `priceAt`; con `store` null, el
+  comercio no cambia) y, si era de la visita y cambia de `storeKey`, lo saca de ella en el mismo `set`. No junta
+  precios del mismo día y comercio. Un precio no puede quedar sin comercio; uno viejo sin comercio se guarda igual si
+  solo cambian monto o día. Borrar es `deletePrice` al tocar y **Deshacer** 5 s con `restorePrice(price, visitIndex)`
+  (de vuelta en la visita solo si es de su comercio). El aviso de votos usa `useOwnPriceVotes([id])`: solo con votos
+  que cuentan. Editar o borrar un precio no cambia la compra que lo registró
 - **Origen del producto** ([SPEC 36](specs/36-vinculo-solo-en-productos-a-mano.md)) — `Product.origin` se escribe al
   crearlo: `'sepa'` desde `productFromSepa` (Buscar, el lector, Cargar precio con un resultado del catálogo, un carrito
   compartido con el EAN en el catálogo) y en Agregar producto si el EAN guardado es el del último producto del catálogo
@@ -562,6 +586,7 @@ src/
   El lint (`react-hooks/purity`) no deja llamar a `Date.now()` directamente en el cuerpo de un componente.
 - **Diálogos** — `alert()` / `confirm()` nativos del navegador (carrito y detalle); modal propio en el historial;
   `ConfirmDialog` (`<dialog>`) en `/cuenta`, `/grupo`, al eliminar un producto y en la página del comercio;
+  `EditProductDialog` y `EditPriceDialog` (spec 42) en Mis aportes, la página del comercio y el detalle;
   `<dialog>` nativo con `showModal()` en el detalle (`SepaLinkDialog`: cierra con Escape y devuelve el foco), en el
   carrito (`CartStoreDialog`, se cierra también al ocultarse la página con `<Activity>`; ignora el `close` del mapa que
   se abre encima, que React propaga) y en el lector de códigos
@@ -961,6 +986,9 @@ interface CalculatorState {
   y **Agregar foto**. "Preparando la foto…" mientras se comprime; un archivo que no es una imagen → "No se pudo leer
   la imagen. Probá con otra." y no cambia nada
 - Línea gris debajo del nombre: "Marca · 500 g · EAN 7793704000911" (lo que exista); "Categoría: X" solo si tiene
+- **Editar producto** ([SPEC 42](specs/42-editar-productos-y-precios.md), `btn-secondary`, solo los cargados a mano)
+  debajo de los datos: abre `EditProductDialog`; al guardar, "Producto actualizado" (3 s). Eliminar desde el modal hace lo
+  mismo que el del pie
 - Con Supabase: sin EAN, **Vincular con Precios Claros**; con EAN y cargado a mano, **Cambiar vínculo** y **Quitar
   vínculo**; un producto de Precios Claros (`isFromSepa`, spec 36) no lleva ninguno de los dos.
   Vincular completa marca y presentación solo si están vacías; cambiar las reemplaza por las del catálogo; quitar
@@ -983,7 +1011,8 @@ interface CalculatorState {
 - Historial de precios (spec 23): con sesión y grupo, cada precio propio con votos que cuentan muestra la insignia y
   el resumen de los votos con los apodos
 - Gráfico de tendencia en **SVG propio** (`PriceChart`, sin librerías), solo si hay más de 3 precios
-- Historial de precios con barrio, tienda y fecha; edición inline del monto (`updatePrice`; Enter guarda, Escape cancela)
+- Historial de precios con barrio, tienda y fecha; cada uno con **Editar** (lápiz: `EditPriceDialog`, spec 42) y
+  **Borrar** (al tocar, "Precio de <producto> borrado" con **Deshacer** 5 s)
 - Agregar al carrito con el precio actual
 - **Eliminar producto** ([SPEC 33](specs/33-eliminar-producto.md), `DeleteProduct`), al pie: solo los que no tienen código
   de barras y no están en ninguna compra. Si no, el botón queda deshabilitado (`aria-disabled`, se puede enfocar) con el
@@ -1184,9 +1213,13 @@ interface CalculatorState {
   sucursal del SEPA y "8 productos · 12 precios · 3 compras · 1 en el carrito" (`storeCounts`); cada fila abre la página
   del comercio. Filtro por nombre, dirección o barrio. Vacía: "Todavía no cargaste comercios" con **Cargar un precio**
 - **Productos**: por nombre, con imagen de 40 px, "Marca · 500 g", "Precios Claros" o "A mano" (`isFromSepa`) y "N
-  precios"; cada fila abre el detalle. Vacía: "Todavía no tenés productos"
+  precios"; cada fila abre el detalle y, en los cargados a mano, el lápiz **Editar** (spec 42) abre `EditProductDialog`
+  ("Producto actualizado"; eliminar desde ahí se queda en la página con "<nombre> eliminado"). Vacía: "Todavía no tenés
+  productos"
 - **Precios** (`ownPriceRows`, del más nuevo; sin los de productos que ya no existen): producto, monto, comercio y barrio
-  (o "Sin comercio") y `dd/mm/aaaa`; abre el detalle. Filtro por producto o comercio. Vacía: "Todavía no cargaste precios"
+  (o "Sin comercio") y `dd/mm/aaaa`; abre el detalle. **Editar** (`EditPriceDialog`: monto, fecha y comercio, "Precio
+  actualizado") y **Borrar** (con Deshacer 5 s) al lado de cada fila (spec 42). Filtro por producto o comercio. Vacía:
+  "Todavía no cargaste precios"
 - Muestra y borra el `flash` ("<nombre> eliminado", 3 s) y pasa a Comercios
 - Arriba de las pestañas, **Cargar en un comercio** (spec 41): a `/cargar-en` (con visita la sigue; sin visita pide el
   comercio)
@@ -1196,7 +1229,8 @@ interface CalculatorState {
   una sucursal del SEPA no tiene Editar ni Eliminar ("Sucursal de Precios Claros: sus datos no se editan."). Productos
   (`storeProducts`: con precio, carrito o compra ahí; primero el del precio más reciente, los sin precio por nombre): imagen,
   "Último $X · dd/mm · N precios" o "Sin precios acá", "En el carrito" / "En 2 compras"; la fila despliega (una a la vez)
-  sus precios ahí y **Ver detalle**. Hasta 20 y "Ver N más"; filtro con más de 10. Clave que no existe: "Este comercio ya
+  sus precios ahí, cada uno con **Editar** y **Borrar** (spec 42), **Editar producto** (cargados a mano) y **Ver
+  detalle**. Hasta 20 y "Ver N más"; filtro con más de 10. Clave que no existe: "Este comercio ya
   no está en tus aportes" con **Ir a Mis aportes**. Muestra y borra el `flash` "Cargaste N precios en <comercio>" (spec 41)
 - **Editar** (`EditStoreDialog`, pantalla completa en el celular): `OtherStoreForm` con `initial` y **Guardar cambios**;
   sin cambios cierra sin tocar nada. Con el nombre y el barrio de otro comercio propio, `ConfirmDialog` "Ya tenés Coto
@@ -1656,6 +1690,8 @@ prerrequisitos en [`docs/README.md`](docs/README.md). Ideas sin analizar en [`do
 - [x] Cargar en un comercio: un producto tras otro (leer, buscar o a mano) con el comercio fijo, último precio acá y el
   de Precios Claros en la sucursal, reemplazo del precio de hoy y la lista de la visita con editar, borrar y deshacer;
   la visita sobrevive a una recarga (spec 41)
+- [x] Editar productos cargados a mano (nombre, marca, presentación, categoría y foto) y editar el monto, el día y el
+  comercio de cualquier precio o borrarlo con Deshacer, desde Mis aportes, la página del comercio y el detalle (spec 42)
 - [ ] Supabase: tiempo real (Fase 2)
 
 ---

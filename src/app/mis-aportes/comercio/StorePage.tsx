@@ -3,9 +3,14 @@
 import { MapPin, Pencil, ScanBarcode, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useEffectEvent, useId, useState } from 'react';
+import { RefObject, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import BottomNotice, { useNotice } from '@/components/BottomNotice';
 import BranchMap from '@/components/BranchMap';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import EditPriceDialog, {
+  DELETE_PRICE_ATTR, deletePriceLabel, editPriceLabel, focusHeadingIfLost, PriceEdit, usePriceDelete,
+} from '@/components/EditPriceDialog';
+import EditProductDialog from '@/components/EditProductDialog';
 import ProductImage from '@/components/ProductImage';
 import { Chevron } from '@/components/SepaPriceTable';
 import { useAuth } from '@/components/useAuth';
@@ -14,6 +19,8 @@ import { useProductPhotos } from '@/components/useProductPhotos';
 import { useSepaImages } from '@/components/useSepaImages';
 import { useStartVisit } from '@/components/useStartVisit';
 import { formatDate, formatDayMonth, formatMoney } from '@/lib/format';
+import { Price, Product } from '@/lib/models';
+import { isFromSepa } from '@/lib/product-form';
 import {
   OwnStore, ownStores, storeCounts, storeDeleteBlockedReason, storeDeleteMessage, storePageUrl, storeProducts,
   StoreProduct,
@@ -21,7 +28,7 @@ import {
 import { productImageSrc } from '@/lib/photo';
 import { mapStops, MapStop } from '@/lib/route';
 import { filterProducts, useStore } from '@/lib/store';
-import { BackLink, BottomNotice, FilterField, OriginPill, ShowMore, useNotice } from '../ui';
+import { BackLink, FilterField, OriginPill, ROW_DELETE_BUTTON, ROW_ICON_BUTTON, ShowMore } from '../ui';
 import EditStoreDialog from './EditStoreDialog';
 
 /** Productos que se muestran de entrada; "Ver N más" muestra el resto */
@@ -40,7 +47,12 @@ export default function StorePage() {
   const cart = useStore(s => s.cart);
   const purchases = useStore(s => s.purchases);
   const now = useNow().getTime();
-  const { notice, show } = useNotice();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const notice = useNotice(heading);
+  const { show } = notice;
+  // Borrar un precio puede dejar el comercio sin usos: el aviso con Deshacer vive acá, fuera de la vista del comercio
+  const root = useRef<HTMLDivElement>(null);
+  const removePrice = usePriceDelete(notice, root, heading);
   /** Clave nueva después de editar, hasta que la dirección la tenga (router.replace es asincrónico) */
   const [moved, setMoved] = useState<{ from: string; to: string } | null>(null);
   /** Se eliminó: no hay que mostrar "ya no está" mientras se sale */
@@ -65,17 +77,6 @@ export default function StorePage() {
   const store = key ? stores.find(s => s.key === key) : undefined;
 
   if (leaving) return null;
-  if (!store) {
-    return (
-      <div className="mx-auto max-w-2xl">
-        <BackLink href="/mis-aportes">Mis aportes</BackLink>
-        <div className="flex flex-col items-center py-12 text-center">
-          <p className="text-lg font-semibold text-gray-900">Este comercio ya no está en tus aportes</p>
-          <Link href="/mis-aportes" className="btn-secondary mt-5">Ir a Mis aportes</Link>
-        </div>
-      </div>
-    );
-  }
 
   function saved(to: string) {
     show('Comercio actualizado');
@@ -85,15 +86,32 @@ export default function StorePage() {
   }
 
   return (
-    <StoreView
-      key={store.key}
-      store={store}
-      stores={stores}
-      list={storeProducts(store.key, products, prices, cart, purchases)}
-      notice={notice}
-      onSaved={saved}
-      onDeleted={() => setLeaving(true)}
-    />
+    <div ref={root}>
+      {store ? (
+        <StoreView
+          key={store.key}
+          store={store}
+          stores={stores}
+          list={storeProducts(store.key, products, prices, cart, purchases)}
+          notice={notice}
+          heading={heading}
+          onSaved={saved}
+          onDeleted={() => setLeaving(true)}
+          onDeletePrice={removePrice}
+        />
+      ) : (
+        <div className="mx-auto max-w-2xl">
+          <BackLink href="/mis-aportes">Mis aportes</BackLink>
+          <div className="flex flex-col items-center py-12 text-center">
+            <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold text-gray-900 focus:outline-none">
+              Este comercio ya no está en tus aportes
+            </h1>
+            <Link href="/mis-aportes" className="btn-secondary mt-5">Ir a Mis aportes</Link>
+          </div>
+        </div>
+      )}
+      <BottomNotice {...notice} />
+    </div>
   );
 }
 
@@ -101,12 +119,16 @@ interface ViewProps {
   store: OwnStore;
   stores: OwnStore[];
   list: StoreProduct[];
-  notice: string | null;
+  notice: ReturnType<typeof useNotice>;
+  /** El <h1>: recibe el foco si el aviso se va con el foco en Deshacer */
+  heading: RefObject<HTMLHeadingElement | null>;
   onSaved: (key: string) => void;
   onDeleted: () => void;
+  /** Borrar un precio con Deshacer (spec 42) */
+  onDeletePrice: (price: Price, productName: string) => void;
 }
 
-function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProps) {
+function StoreView({ store, stores, list, notice, heading, onSaved, onDeleted, onDeletePrice }: ViewProps) {
   const router = useRouter();
   const auth = useAuth();
   const deleteStore = useStore(s => s.deleteStore);
@@ -116,6 +138,10 @@ function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProp
   const [map, setMap] = useState<MapStop[] | null>(null);
   const reasonId = useId();
   const { begin, dialog } = useStartVisit();
+  // Editar y borrar los precios del comercio y editar sus productos (spec 42)
+  const [priceEdit, setPriceEdit] = useState<PriceEdit | null>(null);
+  const [productEditId, setProductEditId] = useState<string | null>(null);
+  const productEdit = productEditId ? list.find(sp => sp.product.id === productEditId)?.product ?? null : null;
 
   const { name, address, barrio } = store.store;
   const place = [address, barrio].filter(Boolean).join(', ');
@@ -131,12 +157,18 @@ function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProp
     router.replace('/mis-aportes');
   }
 
+  const rowActions: RowActions = {
+    edit: (price, productName) => setPriceEdit({ price, productName }),
+    remove: onDeletePrice,
+    editProduct: product => setProductEditId(product.id),
+  };
+
   return (
     <div className="mx-auto max-w-2xl">
       <BackLink href="/mis-aportes">Mis aportes</BackLink>
 
       <header className="mb-4">
-        <h1 className="break-words text-3xl font-bold">{name}</h1>
+        <h1 ref={heading} tabIndex={-1} className="break-words text-3xl font-bold focus:outline-none">{name}</h1>
         {place && <p className="mt-1 break-words text-gray-700">{place}</p>}
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
           <OriginPill fromSepa={store.fromSepa} />
@@ -181,7 +213,7 @@ function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProp
         <p className="-mt-3 mb-6 text-sm text-gray-600">Sucursal de Precios Claros: sus datos no se editan.</p>
       )}
 
-      <ProductList list={list} />
+      <ProductList list={list} rowActions={rowActions} />
 
       {!store.fromSepa && (
         <EditStoreDialog open={editing} store={store} stores={stores} onClose={() => setEditing(false)}
@@ -198,14 +230,32 @@ function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProp
       />
       <BranchMap stops={map} onClose={() => setMap(null)} />
       {dialog}
-      <BottomNotice text={notice} />
+      <EditProductDialog
+        product={productEdit}
+        onClose={() => setProductEditId(null)}
+        onSaved={text => { setProductEditId(null); notice.show(text); focusHeadingIfLost(heading); }}
+        onDeleted={product => { setProductEditId(null); notice.show(`${product.name} eliminado`); focusHeadingIfLost(heading); }}
+      />
+      <EditPriceDialog
+        edit={priceEdit}
+        onClose={() => setPriceEdit(null)}
+        onSaved={() => { setPriceEdit(null); notice.show('Precio actualizado'); focusHeadingIfLost(heading); }}
+        onDelete={edit => { setPriceEdit(null); onDeletePrice(edit.price, edit.productName); }}
+      />
     </div>
   );
 }
 
 // ── Productos del comercio ───────────────────────────────────
 
-function ProductList({ list }: { list: StoreProduct[] }) {
+/** Editar y Borrar de cada precio y Editar producto (spec 42) */
+interface RowActions {
+  edit: (price: Price, productName: string) => void;
+  remove: (price: Price, productName: string) => void;
+  editProduct: (product: Product) => void;
+}
+
+function ProductList({ list, rowActions }: { list: StoreProduct[]; rowActions: RowActions }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   /** Producto desplegado (uno a la vez) */
@@ -233,7 +283,7 @@ function ProductList({ list }: { list: StoreProduct[] }) {
       {visible.length > 0 && (
         <ul className="card divide-y divide-gray-200 overflow-hidden">
           {visible.map(sp => (
-            <ProductRow key={sp.product.id} item={sp} open={openId === sp.product.id}
+            <ProductRow key={sp.product.id} item={sp} open={openId === sp.product.id} rowActions={rowActions}
               imageSrc={productImageSrc(sp.product, photoUrl(sp.product), sp.product.ean ? images.get(sp.product.ean) : undefined)}
               onToggle={() => setOpenId(openId === sp.product.id ? null : sp.product.id)} />
           ))}
@@ -244,8 +294,8 @@ function ProductList({ list }: { list: StoreProduct[] }) {
   );
 }
 
-function ProductRow({ item, open, imageSrc, onToggle }: {
-  item: StoreProduct; open: boolean; imageSrc?: string; onToggle: () => void;
+function ProductRow({ item, open, imageSrc, onToggle, rowActions }: {
+  item: StoreProduct; open: boolean; imageSrc?: string; onToggle: () => void; rowActions: RowActions;
 }) {
   const { product, prices, inCart, purchases } = item;
   const panelId = `precios-${product.id}`;
@@ -275,16 +325,37 @@ function ProductRow({ item, open, imageSrc, onToggle }: {
           {prices.length > 0 ? (
             <ul className="divide-y divide-gray-200">
               {prices.map(price => (
-                <li key={price.id} className="flex items-baseline justify-between gap-3 py-2">
-                  <span className="text-gray-700">{formatDate(price.date)}</span>
-                  <span className="font-semibold tabular-nums">${formatMoney(price.amount)}</span>
+                <li key={price.id} className="flex items-center gap-3 py-1">
+                  <span className="min-w-0 flex-1 text-gray-700">{formatDate(price.date)}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">${formatMoney(price.amount)}</span>
+                  <span className="flex shrink-0">
+                    <button type="button" onClick={() => rowActions.edit(price, product.name)}
+                      aria-label={editPriceLabel(price, product.name)} className={ROW_ICON_BUTTON}>
+                      <Pencil aria-hidden="true" className="size-5" />
+                    </button>
+                    <button type="button" onClick={() => rowActions.remove(price, product.name)}
+                      aria-label={deletePriceLabel(price, product.name)} {...{ [DELETE_PRICE_ATTR]: price.id }}
+                      className={ROW_DELETE_BUTTON}>
+                      <Trash2 aria-hidden="true" className="size-5" />
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="py-1 text-sm text-gray-600">Sin precios en este comercio.</p>
           )}
-          <Link href={`/product/${product.id}`} className="btn-secondary mt-2 w-full">Ver detalle</Link>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {/* Spec 42: solo los cargados a mano */}
+            {!isFromSepa(product) && (
+              <button type="button" onClick={() => rowActions.editProduct(product)}
+                className="btn-secondary inline-flex flex-1 items-center justify-center gap-2">
+                <Pencil aria-hidden="true" className="size-4" />
+                Editar producto
+              </button>
+            )}
+            <Link href={`/product/${product.id}`} className="btn-secondary flex-1">Ver detalle</Link>
+          </div>
         </div>
       )}
     </li>

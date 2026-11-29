@@ -3,13 +3,17 @@
 import { ScanBarcode } from 'lucide-react';
 import Link from 'next/link';
 import { KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from 'react';
+import BottomNotice, { useNotice } from '@/components/BottomNotice';
+import EditPriceDialog, { focusHeadingIfLost, PriceEdit, usePriceDelete } from '@/components/EditPriceDialog';
+import EditProductDialog from '@/components/EditProductDialog';
 import { useNow } from '@/components/useNow';
+import { Product } from '@/lib/models';
 import { ownPriceRows, ownStores } from '@/lib/own-stores';
 import { useStore } from '@/lib/store';
 import PricesTab from './PricesTab';
 import ProductsTab from './ProductsTab';
 import StoresTab from './StoresTab';
-import { BackLink, BottomNotice, useNotice } from './ui';
+import { BackLink } from './ui';
 
 // ── Mis aportes (spec 40) ───────────────────────────────────
 // Los comercios, productos y precios propios, con los datos del teléfono: funciona sin cuenta y sin Supabase
@@ -28,7 +32,16 @@ export default function MyContributionsPage() {
   const [tab, setTab] = useState<Tab>('stores');
   const [queries, setQueries] = useState<Record<Tab, string>>({ stores: '', products: '', prices: '' });
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ stores: null, products: null, prices: null });
-  const { notice, show } = useNotice();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const notice = useNotice(heading);
+  const { show } = notice;
+  const root = useRef<HTMLDivElement>(null);
+  // Editar y borrar precios (spec 42)
+  const [priceEdit, setPriceEdit] = useState<PriceEdit | null>(null);
+  const removePrice = usePriceDelete(notice, root, heading);
+  // Editar productos cargados a mano (spec 42): se guarda el id, el modal usa el producto actual
+  const [productEditId, setProductEditId] = useState<string | null>(null);
+  const productEdit = productEditId ? products.find(p => p.id === productEditId) ?? null : null;
 
   const stores = ownStores(prices, cart, purchases, now);
   const rows = ownPriceRows(prices, products);
@@ -62,12 +75,35 @@ export default function MyContributionsPage() {
     tabRefs.current[next]?.focus();
   }
 
+  function priceSaved() {
+    setPriceEdit(null);
+    show('Precio actualizado');
+    focusHeadingIfLost(heading);
+  }
+
+  function productSaved(text: string) {
+    setProductEditId(null);
+    show(text);
+    focusHeadingIfLost(heading);
+  }
+
+  function productDeleted(product: Product) {
+    setProductEditId(null);
+    show(`${product.name} eliminado`);
+    focusHeadingIfLost(heading);
+  }
+
+  function deleteFromDialog(edit: PriceEdit) {
+    setPriceEdit(null);
+    removePrice(edit.price, edit.productName);
+  }
+
   const setQuery = (key: Tab) => (value: string) => setQueries(q => ({ ...q, [key]: value }));
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div ref={root} className="mx-auto max-w-2xl">
       <BackLink href="/cuenta">Cuenta</BackLink>
-      <h1 className="mb-4 text-3xl font-bold">Mis aportes</h1>
+      <h1 ref={heading} tabIndex={-1} className="mb-4 text-3xl font-bold focus:outline-none">Mis aportes</h1>
 
       {/* Cargar en un comercio (spec 41): con una visita en curso la sigue; si no, pide el comercio */}
       <Link href="/cargar-en" className="btn-primary mb-5 flex w-full items-center justify-center gap-2">
@@ -110,13 +146,21 @@ export default function MyContributionsPage() {
           hidden={key !== tab}>
           {key === 'stores' && <StoresTab stores={stores} query={queries.stores} onQuery={setQuery('stores')} />}
           {key === 'products' && (
-            <ProductsTab products={products} prices={prices} query={queries.products} onQuery={setQuery('products')} />
+            <ProductsTab products={products} prices={prices} query={queries.products} onQuery={setQuery('products')}
+              onEdit={product => setProductEditId(product.id)} />
           )}
-          {key === 'prices' && <PricesTab rows={rows} query={queries.prices} onQuery={setQuery('prices')} />}
+          {key === 'prices' && (
+            <PricesTab rows={rows} query={queries.prices} onQuery={setQuery('prices')}
+              onEdit={row => setPriceEdit({ price: row.price, productName: row.product.name })}
+              onDelete={row => removePrice(row.price, row.product.name)} />
+          )}
         </div>
       ))}
 
-      <BottomNotice text={notice} />
+      <EditProductDialog product={productEdit} onClose={() => setProductEditId(null)} onSaved={productSaved}
+        onDeleted={productDeleted} />
+      <EditPriceDialog edit={priceEdit} onClose={() => setPriceEdit(null)} onSaved={priceSaved} onDelete={deleteFromDialog} />
+      <BottomNotice {...notice} />
     </div>
   );
 }

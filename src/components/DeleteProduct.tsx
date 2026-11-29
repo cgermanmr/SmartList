@@ -18,11 +18,18 @@ interface Props {
   /** Se está preparando o guardando una foto */
   busy: boolean;
   /** Se va a eliminar (o no se pudo): el detalle no tiene que mostrar "Producto no encontrado" mientras se sale */
-  onLeaving: (leaving: boolean) => void;
+  onLeaving?: (leaving: boolean) => void;
+  /**
+   * Eliminado desde el modal de Mis aportes o de la página del comercio (spec 42): quien lo usa se queda en la página
+   * y muestra el aviso. Sin esto, va a Buscar con el flash (spec 33)
+   */
+  onDeleted?: (product: Product) => void;
+  /** Al pie del modal Editar producto: sin el margen y la línea del pie del detalle */
+  inDialog?: boolean;
 }
 
 /** "Eliminar producto", al pie del detalle (spec 33): con código de barras o con compras, deshabilitado con el motivo */
-export default function DeleteProduct({ product, busy, onLeaving }: Props) {
+export default function DeleteProduct({ product, busy, onLeaving, onDeleted, inDialog }: Props) {
   const router = useRouter();
   const auth = useAuth();
   const prices = useStore(s => s.prices);
@@ -43,14 +50,18 @@ export default function DeleteProduct({ product, busy, onLeaving }: Props) {
 
   function remove() {
     setOpen(false);
-    onLeaving(true);
+    onLeaving?.(true);
     // Mientras el diálogo estaba abierto pudo llegar una compra por la sincronización
     if (!deleteProduct(product.id)) {
-      onLeaving(false);
+      onLeaving?.(false);
       return;
     }
-    setFlash(`${product.name} eliminado`);
-    router.replace('/');
+    if (onDeleted) {
+      onDeleted(product);
+    } else {
+      setFlash(`${product.name} eliminado`);
+      router.replace('/');
+    }
     // La foto, después: si falla, el producto queda eliminado igual
     if (product.photo) {
       forgetPhotoUrl(product.photo.id);
@@ -59,7 +70,7 @@ export default function DeleteProduct({ product, busy, onLeaving }: Props) {
   }
 
   return (
-    <div className="mt-10 border-t border-gray-200 pt-6">
+    <div className={inDialog ? '' : 'mt-10 border-t border-gray-200 pt-6'}>
       {/* aria-disabled y no disabled: con el teclado se llega al botón y se lee el motivo */}
       <button
         type="button"

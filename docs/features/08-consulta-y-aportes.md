@@ -97,8 +97,10 @@ El comercio, en los tres casos:
   - **Cargar en un comercio** ([spec 41](../../specs/41-cargar-en-un-comercio.md), hecha): elegir un comercio y leer
     o buscar un producto tras otro para cargarle el precio, o darlo de alta si no aparece, con la lista de lo cargado
     en la visita. La página del comercio suma "Cargar precios acá".
-  - **Spec 42 — Editar productos y precios** desde Mis aportes y desde la página del comercio (hoy cada fila lleva
-    al detalle).
+  - **Editar productos y precios** ([spec 42](../../specs/42-editar-productos-y-precios.md), hecha): un modal para
+    editar un producto cargado a mano (nombre, marca, presentación, categoría y foto, con Eliminar al pie) y otro para
+    editar el monto, el día y el comercio de cualquier precio propio, o borrarlo con Deshacer, desde Mis aportes, la
+    página del comercio y el detalle.
 
 - **Comunidad abierta:** precios públicos para todos los usuarios, no solo para un grupo (ver [ideas](../ideas.md)).
   Se construye sobre las specs 22 y 23.

@@ -117,6 +117,37 @@ export function productFromSepa(sepa: SepaProduct, id: string): Product {
   };
 }
 
+// ── Editar producto (spec 42) ──────────────────────────────
+
+/** El formulario con los datos del producto */
+export function formFromProduct(product: Product): ProductForm {
+  return {
+    name: product.name,
+    category: product.category ?? '',
+    ean: product.ean ?? '',
+    brand: product.brand ?? '',
+    size: product.size !== undefined ? String(product.size) : '',
+    sizeUnit: product.sizeUnit ?? 'g',
+  };
+}
+
+/** Campos que edita el modal: el código, el origen, el favorito, la foto y la imagen se conservan */
+const EDITED_FIELDS = ['name', 'brand', 'category', 'size', 'sizeUnit'] as const;
+
+/**
+ * El producto editado: campos vacíos sin la clave (ni como texto vacío) y la presentación completa o ninguna, como
+ * productFromForm. Conserva id, ean, origin, favoriteAt, photo e image. null si no cambió nada
+ */
+export function editedProduct(product: Product, form: ProductForm): Product | null {
+  const fields = productFromForm(form, product.id);
+  const edited: Product = { ...product };
+  for (const field of EDITED_FIELDS) delete edited[field];
+  for (const field of EDITED_FIELDS) {
+    if (fields[field] !== undefined) Object.assign(edited, { [field]: fields[field] });
+  }
+  return EDITED_FIELDS.every(field => edited[field] === product[field]) ? null : edited;
+}
+
 // ── Origen del producto (spec 36) ────────────────────────────
 
 /** Origen de un producto guardado antes de la spec 36: con código y sin categoría es lo que deja productFromSepa */

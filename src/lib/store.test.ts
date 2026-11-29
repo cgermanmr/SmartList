@@ -1471,3 +1471,133 @@ describe('visita', () => {
     });
   });
 });
+
+// ── Editar productos y precios (spec 42) ───────────────────
+
+describe('editProduct', () => {
+  const yerba: Product = { id: 'p1', name: 'Yerba', brand: 'Playadito', origin: 'manual' };
+  const purchase: Purchase = {
+    id: 'c1', date: '2026-11-20T10:00:00.000Z', total: 100, items: [{ ...item('p1', 100), productName: 'Yerba' }],
+  };
+
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({
+      products: [yerba, { id: 'p2', name: 'Arroz' }],
+      cart: [{ ...item('p1', 100), productName: 'Yerba' }, item('p2', 50)],
+      purchases: [purchase],
+    });
+  });
+
+  it('reemplaza el producto y pasa el nombre a su ítem del carrito; las compras no cambian', () => {
+    const before = useStore.getState();
+    useStore.getState().editProduct('p1', { ...yerba, name: 'Yerba mate' });
+    const s = useStore.getState();
+    expect(s.products[0]).toEqual({ ...yerba, name: 'Yerba mate' });
+    expect(s.products[1]).toBe(before.products[1]);
+    expect(s.cart[0].productName).toBe('Yerba mate');
+    expect(s.cart[1]).toBe(before.cart[1]);
+    expect(s.purchases).toBe(before.purchases);
+    expect(s.prices).toBe(before.prices);
+  });
+
+  it('sin cambio de nombre el carrito conserva su referencia', () => {
+    const cart = useStore.getState().cart;
+    useStore.getState().editProduct('p1', { ...yerba, brand: 'Otra' });
+    expect(useStore.getState().cart).toBe(cart);
+    expect(useStore.getState().products[0].brand).toBe('Otra');
+  });
+
+  it('un id que no existe no cambia nada', () => {
+    const before = useStore.getState();
+    useStore.getState().editProduct('nada', { id: 'nada', name: 'X' });
+    expect(useStore.getState()).toBe(before);
+  });
+
+  it('se guarda en un solo cambio', () => {
+    const listener = vi.fn();
+    const unsubscribe = useStore.subscribe(listener);
+    useStore.getState().editProduct('p1', { ...yerba, name: 'Yerba mate' });
+    unsubscribe();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(saved<CartItem[]>(CART_KEY)[0].productName).toBe('Yerba mate');
+  });
+});
+
+describe('editPrice y restorePrice', () => {
+  const COTO: StoreRef = { name: 'Coto', barrio: 'Caballito' };
+  const DIA: StoreRef = { name: 'Día', barrio: 'Almagro' };
+  const price = (id: string, amount = 100, store: StoreRef = COTO): Price =>
+    ({ id, productId: 'a', amount, date: new Date('2026-11-29T12:00:00.000Z'), barrio: store.barrio ?? NO_BARRIO, store: store.name, storeRef: store });
+  const moved = (p: Price, store: StoreRef): Price => ({ ...p, store: store.name, barrio: store.barrio ?? NO_BARRIO, storeRef: store });
+
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({ products: [{ id: 'a', name: 'Leche' }], prices: [] });
+    useStore.getState().startVisit(COTO);
+    for (const id of ['p1', 'p2', 'p3']) useStore.getState().saveVisitPrice(price(id));
+  });
+
+  it('editPrice reemplaza el precio; con otro monto sigue en la visita', () => {
+    const before = useStore.getState();
+    useStore.getState().editPrice('p2', { ...price('p2'), amount: 150 });
+    const s = useStore.getState();
+    expect(s.prices.find(p => p.id === 'p2')!.amount).toBe(150);
+    expect(s.prices[0]).toBe(before.prices[0]);
+    expect(s.visit).toBe(before.visit);
+  });
+
+  it('editPrice a otro comercio lo saca de la visita, en un solo cambio', () => {
+    const listener = vi.fn();
+    const unsubscribe = useStore.subscribe(listener);
+    useStore.getState().editPrice('p2', moved(price('p2'), DIA));
+    unsubscribe();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const s = useStore.getState();
+    expect(s.visit!.priceIds).toEqual(['p1', 'p3']);
+    expect(s.prices.find(p => p.id === 'p2')!.store).toBe('Día');
+  });
+
+  it('editPrice de un id que no existe no cambia nada', () => {
+    const before = useStore.getState();
+    useStore.getState().editPrice('nada', price('nada'));
+    expect(useStore.getState()).toBe(before);
+  });
+
+  it('restorePrice sin visitIndex vuelve a poner el precio sin tocar la visita', () => {
+    useStore.setState(s => ({ prices: [...s.prices, price('otro', 100, DIA)] }));
+    const removed = useStore.getState().prices.find(p => p.id === 'otro')!;
+    useStore.getState().deletePrice('otro');
+    const visit = useStore.getState().visit;
+    useStore.getState().restorePrice(removed, null);
+    expect(useStore.getState().prices.find(p => p.id === 'otro')).toBe(removed);
+    expect(useStore.getState().visit).toBe(visit);
+  });
+
+  it('restorePrice con visitIndex lo vuelve a poner en su lugar de la visita', () => {
+    const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
+    useStore.getState().deletePrice('p2');
+    useStore.getState().restorePrice(removed, 1);
+    expect(useStore.getState().visit!.priceIds).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('restorePrice dos veces no lo duplica; si el id existe no hace nada', () => {
+    const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
+    useStore.getState().deletePrice('p2');
+    useStore.getState().restorePrice(removed, 1);
+    const before = useStore.getState();
+    useStore.getState().restorePrice(removed, 1);
+    expect(useStore.getState()).toBe(before);
+    expect(useStore.getState().prices.filter(p => p.id === 'p2')).toHaveLength(1);
+  });
+
+  it('restorePrice no lo pone en una visita de otro comercio', () => {
+    const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
+    useStore.getState().deletePrice('p2');
+    useStore.getState().endVisit();
+    useStore.getState().startVisit(DIA);
+    useStore.getState().restorePrice(removed, 1);
+    expect(useStore.getState().visit!.priceIds).toEqual([]);
+    expect(useStore.getState().prices.some(p => p.id === 'p2')).toBe(true);
+  });
+});

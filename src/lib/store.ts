@@ -42,6 +42,8 @@ export interface AppState {
    * no hace nada y devuelve false. La foto la borra quien lo llama
    */
   deleteProduct: (id: string) => boolean;
+  /** Reemplaza el producto y pasa su nombre al ítem del carrito, en un solo cambio (spec 42); si no existe, nada */
+  editProduct: (id: string, product: Product) => void;
   /**
    * Reescribe el comercio de esas claves (storeKey) en precios, carrito y compras, en un solo cambio (spec 40). El
    * editado nunca lleva sepaId ni chain, y una sucursal del SEPA no se edita. Sin cambios no hace nada
@@ -65,6 +67,16 @@ export interface AppState {
   updatePrice: (priceId: string, newAmount: number) => void;
   /** Borra un precio y lo saca de la visita (spec 41) */
   deletePrice: (priceId: string) => void;
+  /**
+   * Reemplaza el precio (spec 42); si era de la visita y cambió de comercio (storeKey), sale de ella. Un solo cambio; si
+   * no existe, nada
+   */
+  editPrice: (priceId: string, price: Price) => void;
+  /**
+   * Vuelve a poner un precio borrado (Deshacer); con visitIndex, también en esa posición de la visita en curso si es de
+   * su comercio. Si el id ya existe, nada
+   */
+  restorePrice: (price: Price, visitIndex: number | null) => void;
   /** Empieza una visita en ese comercio; en el mismo comercio (storeKey) sigue la que está (spec 41) */
   startVisit: (store: StoreRef) => void;
   /** Termina la visita; los precios guardados quedan */
@@ -74,7 +86,7 @@ export interface AppState {
    * (sin repetir), en un solo cambio (spec 41)
    */
   saveVisitPrice: (price: Price, replaceId?: string) => void;
-  /** Vuelve a poner un precio borrado (Deshacer): el mismo precio y su id en esa posición de la visita */
+  /** Vuelve a poner un precio borrado de la visita (Deshacer): restorePrice con su posición */
   restoreVisitPrice: (price: Price, index: number) => void;
   /** Un producto, un comercio: si ya está suma 1; si el ítem nuevo trae comercio, pasa a ese comercio y precio */
   addToCart: (item: CartItem) => void;
@@ -172,6 +184,18 @@ export const useStore = create<AppState>()((set, get) => ({
     return true;
   },
 
+  editProduct: (id, product) => {
+    const s = get();
+    const current = s.products.find(p => p.id === id);
+    if (!current) return;
+    const edited = { ...product, id };
+    // El ítem del carrito toma el nombre nuevo; las compras conservan el nombre con el que se compró
+    const cart = s.cart.some(i => i.productId === id && i.productName !== edited.name)
+      ? s.cart.map(i => i.productId === id ? { ...i, productName: edited.name } : i)
+      : s.cart;
+    set({ products: s.products.map(p => p === current ? edited : p), cart });
+  },
+
   editStore: (keys, store) => {
     const editable = keys.filter(key => key !== '' && !key.startsWith('sepa:'));
     if (editable.length === 0) return;
@@ -255,6 +279,31 @@ export const useStore = create<AppState>()((set, get) => ({
     set({ prices: s.prices.filter(p => p.id !== priceId), visit });
   },
 
+  editPrice: (priceId, price) => {
+    const s = get();
+    const current = s.prices.find(p => p.id === priceId);
+    if (!current) return;
+    const edited = { ...price, id: priceId };
+    // Un precio de la visita que pasa a otro comercio ya no es de la visita
+    const visit = s.visit?.priceIds.includes(priceId) && storeKey(priceStoreRef(edited)) !== storeKey(s.visit.store)
+      ? { ...s.visit, priceIds: s.visit.priceIds.filter(id => id !== priceId) }
+      : s.visit;
+    set({ prices: s.prices.map(p => p === current ? edited : p), visit });
+  },
+
+  restorePrice: (price, visitIndex) => {
+    const s = get();
+    if (s.prices.some(p => p.id === price.id)) return;
+    let visit = s.visit;
+    if (visitIndex !== null && visit && !visit.priceIds.includes(price.id)
+      && storeKey(priceStoreRef(price)) === storeKey(visit.store)) {
+      const priceIds = [...visit.priceIds];
+      priceIds.splice(Math.max(0, Math.min(visitIndex, priceIds.length)), 0, price.id);
+      visit = { ...visit, priceIds };
+    }
+    set({ prices: [...s.prices, price], visit });
+  },
+
   // ── Visita a un comercio (spec 41) ────────────────────────
   startVisit: store => {
     const current = get().visit;
@@ -278,16 +327,7 @@ export const useStore = create<AppState>()((set, get) => ({
     return { prices, visit };
   }),
 
-  restoreVisitPrice: (price, index) => set(s => {
-    const prices = s.prices.some(p => p.id === price.id) ? s.prices : [...s.prices, price];
-    let visit = s.visit;
-    if (visit && !visit.priceIds.includes(price.id)) {
-      const priceIds = [...visit.priceIds];
-      priceIds.splice(Math.max(0, Math.min(index, priceIds.length)), 0, price.id);
-      visit = { ...visit, priceIds };
-    }
-    return { prices, visit };
-  }),
+  restoreVisitPrice: (price, index) => get().restorePrice(price, index),
 
   // ── Carrito ───────────────────────────────────────────────
   addToCart: item => set(s => {
@@ -592,7 +632,8 @@ function hasPlace(store: StoreRef | undefined): boolean {
   return !!store && (!!store.address || (store.lat !== undefined && store.lng !== undefined));
 }
 
-function sameStore(a: StoreRef | undefined, b: StoreRef | undefined): boolean {
+/** Mismo comercio con los mismos datos (nombre, barrio, dirección, sucursal, cadena y punto) */
+export function sameStore(a: StoreRef | undefined, b: StoreRef | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   const keys: (keyof StoreRef)[] = ['name', 'barrio', 'address', 'sepaId', 'chain', 'lat', 'lng'];

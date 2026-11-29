@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import ProductImage from '@/components/ProductImage';
@@ -11,13 +11,13 @@ import { Price, Product } from '@/lib/models';
 import { productImageSrc } from '@/lib/photo';
 import { isFromSepa } from '@/lib/product-form';
 import { filterProducts } from '@/lib/store';
-import { EmptyList, FilterField, OriginPill, ShowMore } from './ui';
+import { EmptyList, FilterField, OriginPill, ROW_ICON_BUTTON, ShowMore } from './ui';
 
 const PAGE = 50;
 
-/** Pestaña Productos: todos los productos propios por nombre; cada fila abre el detalle */
-export default function ProductsTab({ products, prices, query, onQuery }: {
-  products: Product[]; prices: Price[]; query: string; onQuery: (value: string) => void;
+/** Pestaña Productos: todos los productos propios por nombre; cada fila abre el detalle; Editar en los cargados a mano */
+export default function ProductsTab({ products, prices, query, onQuery, onEdit }: {
+  products: Product[]; prices: Price[]; query: string; onQuery: (value: string) => void; onEdit: (product: Product) => void;
 }) {
   const [limit, setLimit] = useState(PAGE);
   const sorted = [...filterProducts(products, query)].sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -46,21 +46,32 @@ export default function ProductsTab({ products, prices, query, onQuery }: {
                 product.brand,
                 product.size !== undefined && product.sizeUnit ? formatSize(product.size, product.sizeUnit) : undefined,
               ].filter(Boolean).join(' · ');
+              const fromSepa = isFromSepa(product);
               return (
-                <li key={product.id}>
-                  <Link href={`/product/${product.id}`} className="list-row">
+                <li key={product.id} className="flex items-center">
+                  <Link href={`/product/${product.id}`} className="list-row min-w-0 flex-1">
                     <ProductImage name={product.name} size={40}
                       src={productImageSrc(product, photoUrl(product), product.ean ? images.get(product.ean) : undefined)} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{product.name}</span>
                       {details && <span className="block truncate text-sm text-gray-600">{details}</span>}
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-                        <OriginPill fromSepa={isFromSepa(product)} />
+                        <OriginPill fromSepa={fromSepa} />
                         {count === 0 ? 'Sin precios' : count === 1 ? '1 precio' : `${count} precios`}
                       </span>
                     </span>
                     <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
                   </Link>
+                  {/* Spec 42: solo los cargados a mano; un producto de Precios Claros lleva los datos del catálogo */}
+                  {fromSepa ? (
+                    // El mismo lugar vacío: los chevrons quedan alineados
+                    <span aria-hidden="true" className="mr-1 w-11 shrink-0" />
+                  ) : (
+                    <button type="button" onClick={() => onEdit(product)} aria-label={`Editar ${product.name}`}
+                      className={`${ROW_ICON_BUTTON} mr-1`}>
+                      <Pencil aria-hidden="true" className="size-5" />
+                    </button>
+                  )}
                 </li>
               );
             })}

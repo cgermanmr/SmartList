@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { distanceKm } from './geo';
 import { Price, Product, Purchase } from './models';
 import {
-  manualOffer, manualProductForm, otherStore, ownPricesNear, priceAt, recentStores, resolvePriceProduct, storesAtPoint,
+  editedPrice, manualOffer, manualProductForm, otherStore, ownPricesNear, priceAt, priceDay, recentStores,
+  resolvePriceProduct, storesAtPoint, withDay,
 } from './price-form';
 import { EMPTY_PRODUCT_FORM, ProductForm } from './product-form';
 import type { SepaBranch, SepaProduct } from './sepa';
@@ -288,6 +289,68 @@ describe('priceAt', () => {
   it('sin barrio → "Sin especificar"', () => {
     expect(priceAt({ id: 'x', productId: 'p1', amount: 10, store: { name: 'Super Luna' }, date }).barrio)
       .toBe('Sin especificar');
+  });
+});
+
+// ── Editar precio (spec 42) ───────────────────────────────
+
+describe('priceDay y withDay', () => {
+  it('priceDay: el día local, de un Date o de un ISO', () => {
+    expect(priceDay(new Date(2026, 10, 5, 23, 30))).toBe('2026-11-05');
+    expect(priceDay(new Date(2026, 0, 31, 0, 5).toISOString())).toBe('2026-01-31');
+  });
+
+  it('withDay: conserva la hora local en el día nuevo', () => {
+    const now = new Date(2026, 10, 29, 12, 0);
+    const moved = withDay(new Date(2026, 10, 20, 18, 45, 10), '2026-11-18', now);
+    expect(moved).toEqual(new Date(2026, 10, 18, 18, 45, 10));
+  });
+
+  it('withDay: si queda en el futuro, queda en ahora', () => {
+    const now = new Date(2026, 10, 29, 12, 0);
+    expect(withDay(new Date(2026, 10, 20, 18, 45), '2026-11-29', now)).toEqual(now);
+    expect(withDay(new Date(2026, 10, 20, 9, 0).toISOString(), '2026-11-29', now)).toEqual(new Date(2026, 10, 29, 9, 0));
+  });
+});
+
+describe('editedPrice', () => {
+  const now = new Date(2026, 10, 29, 12, 0);
+  const date = new Date(2026, 10, 20, 18, 45).toISOString();
+  const coto = { name: 'Coto', barrio: 'Caballito', lat: -34.61, lng: -58.44 };
+  const price: Price = { id: 'x', productId: 'p1', amount: 1000, date: date as unknown as Date, barrio: 'Caballito', store: 'Coto', storeRef: coto };
+
+  it('sin cambios devuelve null', () => {
+    expect(editedPrice(price, { amount: 1000, day: '2026-11-20', store: { ...coto } }, now)).toBeNull();
+  });
+
+  it('cambia el monto y conserva la fecha y el comercio', () => {
+    expect(editedPrice(price, { amount: 1200.5, day: '2026-11-20', store: coto }, now))
+      .toEqual({ ...price, amount: 1200.5 });
+  });
+
+  it('cambia el día con la misma hora', () => {
+    const edited = editedPrice(price, { amount: 1000, day: '2026-11-18', store: coto }, now);
+    expect(new Date(edited!.date)).toEqual(new Date(2026, 10, 18, 18, 45));
+  });
+
+  it('un comercio nuevo reescribe storeRef, store y barrio como priceAt', () => {
+    const dia = { name: 'Día — Corrientes', sepaId: '15-1-3', chain: 'Día' };
+    expect(editedPrice(price, { amount: 1000, day: '2026-11-20', store: dia }, now))
+      .toEqual({ ...price, store: 'Día — Corrientes', barrio: 'Sin especificar', storeRef: dia });
+  });
+
+  it('un precio viejo sin storeRef: el mismo comercio no es un cambio', () => {
+    const old: Price = { id: 'y', productId: 'p1', amount: 50, date: date as unknown as Date, barrio: 'Flores', store: 'Super Luna' };
+    expect(editedPrice(old, { amount: 50, day: '2026-11-20', store: { name: 'Super Luna', barrio: 'Flores' } }, now))
+      .toBeNull();
+  });
+
+  it('un precio sin comercio con store null sigue sin comercio', () => {
+    const loose: Price = { id: 'z', productId: 'p1', amount: 50, date: date as unknown as Date, barrio: 'Sin especificar' };
+    expect(editedPrice(loose, { amount: 50, day: '2026-11-20', store: null }, now)).toBeNull();
+    const edited = editedPrice(loose, { amount: 60, day: '2026-11-20', store: null }, now);
+    expect(edited).toEqual({ ...loose, amount: 60 });
+    expect(edited).not.toHaveProperty('storeRef');
   });
 });
 

@@ -1,10 +1,16 @@
 'use client';
 
-import { ArrowLeft, Check, Search } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
 import Link from 'next/link';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode } from 'react';
 
 // ── Piezas compartidas de Mis aportes y la página del comercio (spec 40) ─────
+
+/** Botón de solo ícono de una fila (Editar, Borrar): 44 px, hermano del link de la fila */
+export const ROW_ICON_BUTTON = 'flex size-11 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500';
+
+/** El mismo, para borrar */
+export const ROW_DELETE_BUTTON = 'flex size-11 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500';
 
 /** Link de vuelta con flecha, como el de /grupo */
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
@@ -65,40 +71,5 @@ export function ShowMore({ remaining, step, onMore }: { remaining: number; step:
     <button type="button" onClick={onMore} className="btn-secondary mt-3 w-full">
       Ver {Math.min(step, remaining)} más
     </button>
-  );
-}
-
-/**
- * Aviso fijo abajo con el estilo del de Buscar (3 s). La región queda montada para que se anuncie; al ocultarse la
- * página con <Activity>, el aviso se quita
- */
-export function useNotice(): { notice: string | null; show: (text: string) => void } {
-  const [notice, setNotice] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => {
-    clearTimeout(timer.current);
-    setNotice(null);
-  }, []);
-
-  function show(text: string) {
-    setNotice(text);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setNotice(null), 3000);
-  }
-
-  return { notice, show };
-}
-
-export function BottomNotice({ text }: { text: string | null }) {
-  return (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex justify-center md:bottom-14">
-      {text && (
-        <p className="flex min-w-0 max-w-sm items-start gap-2 rounded-xl bg-primary-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
-          <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-400" />
-          <span className="min-w-0 break-words">{text}</span>
-        </p>
-      )}
-    </div>
   );
 }

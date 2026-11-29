@@ -1,10 +1,15 @@
 'use client';
 
-import { ArrowLeft, Camera, ImageOff, Pencil } from 'lucide-react';
+import { ArrowLeft, Camera, ImageOff, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import BottomNotice, { useNotice } from '@/components/BottomNotice';
 import DeleteProduct from '@/components/DeleteProduct';
+import EditPriceDialog, {
+  DELETE_PRICE_ATTR, deletePriceLabel, editPriceLabel, focusHeadingIfLost, PriceEdit, usePriceDelete,
+} from '@/components/EditPriceDialog';
+import EditProductDialog from '@/components/EditProductDialog';
 import FavoriteButton from '@/components/FavoriteButton';
 import GroupPricesCard from '@/components/GroupPricesCard';
 import NearbyStoresCard from '@/components/NearbyStoresCard';
@@ -20,7 +25,7 @@ import ValidationBadge from '@/components/ValidationBadge';
 import { isFavorite } from '@/lib/favorites';
 import { formatMoney, formatShortDateTime, formatSize } from '@/lib/format';
 import { uniqueId } from '@/lib/ids';
-import { CartItem, Price, Product } from '@/lib/models';
+import { CartItem, Product } from '@/lib/models';
 import { productImageSrc } from '@/lib/photo';
 import { discardPhoto, savePhoto } from '@/lib/photo-sync';
 import { priceValidation, validationSummary } from '@/lib/price-validation';
@@ -33,12 +38,16 @@ export default function ProductDetail() {
   const product = useStore(s => s.products.find(p => p.id === id));
   const allPrices = useStore(s => s.prices);
   const addToCart = useStore(s => s.addToCart);
-  const updatePrice = useStore(s => s.updatePrice);
   const updateProduct = useStore(s => s.updateProduct);
   const toggleFavorite = useStore(s => s.toggleFavorite);
 
-  const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
-  const [editingAmount, setEditingAmount] = useState('');
+  // Editar el producto y editar o borrar sus precios (spec 42)
+  const [editingProduct, setEditingProduct] = useState(false);
+  const [priceEdit, setPriceEdit] = useState<PriceEdit | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const notice = useNotice(heading);
+  const removePrice = usePriceDelete(notice, root, heading);
   const [linkOpen, setLinkOpen] = useState(false);
   // Eliminado desde acá (spec 33): nada que mostrar mientras se navega a Buscar. Al ocultarse la página se olvida
   const [leaving, setLeaving] = useState(false);
@@ -128,19 +137,8 @@ export default function ProductDetail() {
     updateProduct(product.id, { ean: undefined });
   }
 
-  function startEdit(price: Price) {
-    setEditingPriceId(price.id);
-    setEditingAmount(String(price.amount));
-  }
-
-  function saveEdit(price: Price) {
-    const amount = Number(editingAmount);
-    if (amount > 0) updatePrice(price.id, amount);
-    setEditingPriceId(null);
-  }
-
   return (
-    <div>
+    <div ref={root}>
       <div className="mb-6">
         <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 text-primary-700 hover:text-primary-800 font-semibold">
           <ArrowLeft aria-hidden="true" className="size-5" />
@@ -187,7 +185,9 @@ export default function ProductDetail() {
           <div className="min-w-0 w-full flex-1">
             {/* La estrella a la derecha del nombre (spec 37) */}
             <div className="mb-2 flex items-start gap-2">
-              <h1 className="min-w-0 flex-1 text-3xl font-bold break-words">{product.name}</h1>
+              <h1 ref={heading} tabIndex={-1} className="min-w-0 flex-1 text-3xl font-bold break-words focus:outline-none">
+                {product.name}
+              </h1>
               <FavoriteButton
                 name={product.name}
                 favorite={isFavorite(product)}
@@ -197,6 +197,14 @@ export default function ProductDetail() {
             </div>
             {details && <p className="text-gray-600 mb-1 break-words">{details}</p>}
             {product.category && <p className="text-gray-600">Categoría: {product.category}</p>}
+            {/* Spec 42: solo los cargados a mano; uno de Precios Claros lleva los datos del catálogo */}
+            {!isFromSepa(product) && (
+              <button type="button" onClick={() => setEditingProduct(true)}
+                className="btn-secondary mt-3 inline-flex items-center gap-2">
+                <Pencil aria-hidden="true" className="size-4" />
+                Editar producto
+              </button>
+            )}
           </div>
         </div>
 
@@ -267,57 +275,35 @@ export default function ProductDetail() {
               const validation = priceValidation(ownVotes.get(price.id) ?? [], price.amount);
               return (
                 <div key={price.id} className="card p-4">
-                  {editingPriceId !== price.id ? (
-                    // Modo visualización
-                    <>
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <p className="font-semibold">${formatMoney(price.amount)}</p>
-                          <p className="text-sm text-gray-600">{price.barrio} - {price.store}</p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <p className="text-xs text-gray-500">{formatShortDateTime(price.date)}</p>
-                          <button
-                            onClick={() => startEdit(price)}
-                            className="flex size-11 items-center justify-center rounded-lg text-gray-500 hover:text-primary-700 transition-colors"
-                            title="Editar precio"
-                            aria-label={`Editar precio de $${formatMoney(price.amount)}`}>
-                            <Pencil aria-hidden="true" className="size-4" />
-                          </button>
-                        </div>
-                      </div>
-                      {validation.votes.length > 0 && (
-                        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-700">
-                          <ValidationBadge status={validation.status} />
-                          <span className="break-words">{validationSummary(validation, '')}</span>
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    // Modo edición inline
-                    <div>
-                      <p className="text-sm text-gray-500 mb-2">
-                        {price.barrio} - {price.store} · {formatShortDateTime(price.date)}
-                      </p>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-gray-600 font-semibold">$</span>
-                        <input
-                          type="number"
-                          value={editingAmount}
-                          onChange={e => setEditingAmount(e.target.value)}
-                          step="0.01"
-                          min="0"
-                          aria-label="Nuevo monto"
-                          className="input-field w-32"
-                          onKeyUp={e => {
-                            if (e.key === 'Enter') saveEdit(price);
-                            if (e.key === 'Escape') setEditingPriceId(null);
-                          }}
-                        />
-                        <button onClick={() => saveEdit(price)} className="btn-primary py-1 px-3 text-sm">Guardar</button>
-                        <button onClick={() => setEditingPriceId(null)} className="btn-secondary py-1 px-3 text-sm">Cancelar</button>
-                      </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">${formatMoney(price.amount)}</p>
+                      <p className="text-sm text-gray-600 break-words">{price.barrio} - {price.store}</p>
                     </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <p className="mr-2 text-xs text-gray-500">{formatShortDateTime(price.date)}</p>
+                      <button
+                        type="button"
+                        onClick={() => setPriceEdit({ price, productName: product.name })}
+                        className="flex size-11 items-center justify-center rounded-lg text-gray-500 hover:text-primary-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                        aria-label={editPriceLabel(price, product.name)}>
+                        <Pencil aria-hidden="true" className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removePrice(price, product.name)}
+                        {...{ [DELETE_PRICE_ATTR]: price.id }}
+                        className="flex size-11 items-center justify-center rounded-lg text-gray-500 hover:text-red-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                        aria-label={deletePriceLabel(price, product.name)}>
+                        <Trash2 aria-hidden="true" className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                  {validation.votes.length > 0 && (
+                    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-700">
+                      <ValidationBadge status={validation.status} />
+                      <span className="break-words">{validationSummary(validation, '')}</span>
+                    </p>
                   )}
                 </div>
               );
@@ -335,6 +321,21 @@ export default function ProductDetail() {
       </div>
 
       <DeleteProduct product={product} busy={picker.busy || photoSaving} onLeaving={setLeaving} />
+
+      {/* Eliminar desde el modal: como el del pie, va a Buscar con el flash (spec 33) */}
+      <EditProductDialog
+        product={editingProduct ? product : null}
+        onClose={() => setEditingProduct(false)}
+        onSaved={text => { setEditingProduct(false); notice.show(text); }}
+        onLeaving={setLeaving}
+      />
+      <EditPriceDialog
+        edit={priceEdit}
+        onClose={() => setPriceEdit(null)}
+        onSaved={() => { setPriceEdit(null); notice.show('Precio actualizado'); focusHeadingIfLost(heading); }}
+        onDelete={edit => { setPriceEdit(null); removePrice(edit.price, edit.productName); }}
+      />
+      <BottomNotice {...notice} />
     </div>
   );
 }

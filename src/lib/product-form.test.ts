@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Product } from './models';
 import {
-  CATEGORIES, categorySuggestions, checkEan, EMPTY_PRODUCT_FORM, formFromSepa, inferOrigin, isFromSepa, productFromForm,
-  productFromSepa, sepaLinkChanges, withOrigins,
+  CATEGORIES, categorySuggestions, checkEan, editedProduct, EMPTY_PRODUCT_FORM, formFromProduct, formFromSepa, inferOrigin,
+  isFromSepa, productFromForm, productFromSepa, sepaLinkChanges, withOrigins,
 } from './product-form';
 import { SepaProduct } from './sepa';
 
@@ -218,5 +218,59 @@ describe('categorySuggestions', () => {
 
   it('ignora los productos sin categoría o con una en blanco', () => {
     expect(categorySuggestions([withCategory('1'), withCategory('2', '  ')])).toEqual(categorySuggestions([]));
+  });
+});
+
+describe('editar producto (spec 42)', () => {
+  const product: Product = {
+    id: 'p1', name: 'Yerba', category: 'Almacen', ean: '7793704000911', brand: 'Playadito', size: 1, sizeUnit: 'kg',
+    origin: 'manual', favoriteAt: '2026-11-20T10:00:00.000Z',
+  };
+
+  it('formFromProduct: el formulario con los datos del producto', () => {
+    expect(formFromProduct(product)).toEqual({
+      name: 'Yerba', category: 'Almacen', ean: '7793704000911', brand: 'Playadito', size: '1', sizeUnit: 'kg',
+    });
+    expect(formFromProduct({ id: 'p2', name: 'Pan' })).toEqual({ ...EMPTY_PRODUCT_FORM, name: 'Pan' });
+  });
+
+  it('editedProduct: sin cambios devuelve null', () => {
+    expect(editedProduct(product, formFromProduct(product))).toBeNull();
+    // Espacios de más no cuentan como cambio
+    expect(editedProduct(product, { ...formFromProduct(product), name: '  Yerba ' })).toBeNull();
+  });
+
+  it('editedProduct: aplica nombre, marca, presentación y categoría y conserva lo demás', () => {
+    const edited = editedProduct(product, {
+      name: ' Yerba Playadito ', category: 'Infusiones', ean: 'ignorado', brand: 'PLAYADITO', size: '500', sizeUnit: 'g',
+    });
+    expect(edited).toEqual({
+      id: 'p1', name: 'Yerba Playadito', category: 'Infusiones', ean: '7793704000911', brand: 'PLAYADITO', size: 500,
+      sizeUnit: 'g', origin: 'manual', favoriteAt: '2026-11-20T10:00:00.000Z',
+    });
+  });
+
+  it('editedProduct: los campos vacíos se borran del producto (sin la clave)', () => {
+    const edited = editedProduct(product, { ...formFromProduct(product), brand: ' ', category: '', size: '' });
+    expect(edited).not.toBeNull();
+    expect(edited).not.toHaveProperty('brand');
+    expect(edited).not.toHaveProperty('category');
+    expect(edited).not.toHaveProperty('size');
+    expect(edited).not.toHaveProperty('sizeUnit');
+    expect(edited?.ean).toBe('7793704000911');
+  });
+
+  it('editedProduct: la presentación va completa o no va', () => {
+    expect(editedProduct(product, { ...formFromProduct(product), size: '0' })).not.toHaveProperty('sizeUnit');
+    // Sin presentación, cambiar solo la unidad no es un cambio
+    const plain: Product = { id: 'p3', name: 'Pan' };
+    expect(editedProduct(plain, { ...formFromProduct(plain), sizeUnit: 'kg' })).toBeNull();
+  });
+
+  it('editedProduct: conserva la foto y la imagen', () => {
+    const withPhoto: Product = { ...product, photo: { id: 'f1', takenAt: '2026-11-21T10:00:00.000Z' }, image: 'x.jpg' };
+    const edited = editedProduct(withPhoto, { ...formFromProduct(withPhoto), name: 'Mate' });
+    expect(edited?.photo).toBe(withPhoto.photo);
+    expect(edited?.image).toBe('x.jpg');
   });
 });

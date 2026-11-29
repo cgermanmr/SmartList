@@ -4,7 +4,7 @@ import { Price, Product, Purchase, StoreRef } from './models';
 import type { PhotoDraft } from './photo';
 import { EMPTY_PRODUCT_FORM, ProductForm, productFromForm, productFromSepa } from './product-form';
 import { isSearchableQuery, NearBranch, nearestBranches, SepaBranch, SepaProduct } from './sepa';
-import { NO_BARRIO, priceStoreRef, storeKey } from './store';
+import { NO_BARRIO, priceStoreRef, sameStore, storeKey } from './store';
 
 // Funciones puras de la pestaña "Cargar precio" (spec 26): comercio, producto y el precio a registrar.
 
@@ -167,4 +167,45 @@ export function ownPricesNear(prices: Price[], origin: LatLng | undefined, radiu
 export function priceAt(input: { id: string; productId: string; amount: number; store: StoreRef; date: Date }): Price {
   const { id, productId, amount, store, date } = input;
   return { id, productId, amount, date, barrio: store.barrio || NO_BARRIO, store: store.name, storeRef: store };
+}
+
+// ── Editar precio (spec 42) ──────────────────────────────────
+
+/** "aaaa-mm-dd" del día local del precio, para <input type="date"> */
+export function priceDay(date: Date | string): string {
+  const d = new Date(date);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** El mismo momento del día local en otro día ("aaaa-mm-dd"); si así queda en el futuro, now */
+export function withDay(date: Date | string, day: string, now: Date): Date {
+  const original = new Date(date);
+  const [year, month, dayOfMonth] = day.split('-').map(Number);
+  const moved = new Date(year, month - 1, dayOfMonth, original.getHours(), original.getMinutes(),
+    original.getSeconds(), original.getMilliseconds());
+  return moved.getTime() > now.getTime() ? new Date(now) : moved;
+}
+
+/** El comercio del precio, o null si no tiene (un precio de antes sin comercio) */
+export function priceStoreOrNull(price: Price): StoreRef | null {
+  const store = priceStoreRef(price);
+  return storeKey(store) ? store : null;
+}
+
+/**
+ * El precio editado: monto, día (con la misma hora) y comercio (como priceAt). Con store null el comercio no cambia
+ * (un precio sin comercio sigue sin comercio). null si no cambió nada
+ */
+export function editedPrice(
+  price: Price, input: { amount: number; day: string; store: StoreRef | null }, now: Date,
+): Price | null {
+  const { amount, day, store } = input;
+  const amountChanged = amount !== price.amount;
+  const dayChanged = day !== priceDay(price.date);
+  const storeChanged = store !== null && !sameStore(store, priceStoreOrNull(price) ?? undefined);
+  if (!amountChanged && !dayChanged && !storeChanged) return null;
+  const edited: Price = { ...price, amount, date: dayChanged ? withDay(price.date, day, now) : price.date };
+  if (!storeChanged) return edited;
+  return { ...edited, barrio: store.barrio || NO_BARRIO, store: store.name, storeRef: store };
 }

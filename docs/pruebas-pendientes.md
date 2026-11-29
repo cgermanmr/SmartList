@@ -256,6 +256,28 @@ eliminar el comercio de la visita, la visita vencida y 375 px sin desplazamiento
 - [ ] **85.** Con cuenta: un precio guardado en la visita llega a la base sin tocar **Terminar** y aparece en otro
       dispositivo; la visita (comercio y lista) no aparece en el otro. Cerrar sesión borra la visita.
 
+### Editar productos y precios (spec 42)
+
+Verificado en la computadora (build local, sin cuenta): editar monto, día y comercio de un precio desde Precios, la
+página del comercio y el detalle; "Elegí el comercio" al tocar Cambiar sin elegir otro; un día posterior a hoy; el día
+nuevo con la misma hora; un precio viejo sin comercio guardado con otro monto; borrar y deshacer con el foco en Deshacer
+y de vuelta en Borrar; el aviso que vence con el foco en el título; el último precio de un comercio (la página dice "ya
+no está" y Deshacer lo trae); renombrar un producto (el carrito toma el nombre); vaciar la marca; "Completá el nombre";
+cambiar y quitar la foto (IndexedDB); Eliminar deshabilitado con una compra; eliminar desde el modal en Mis aportes (se
+queda con el aviso) y en el detalle (va a Buscar); un producto de Precios Claros sin Editar; 320 px sin desplazamiento
+horizontal.
+
+- [ ] **86.** Con cuenta y dos dispositivos: renombrar un producto y pasar un precio a otro comercio en uno; los dos
+      cambios aparecen en el otro.
+- [ ] **87.** Con cuenta: borrar un precio, esperar a que suba (más de 2 s) y tocar **Deshacer**: el precio vuelve en
+      los dos dispositivos.
+- [ ] **88.** Con un grupo: votar un precio propio desde otra cuenta del grupo y abrir **Editar precio**: aparece el
+      aviso ámbar de los votos. Sin votos, no aparece.
+- [ ] **89.** Con cuenta: cambiar la foto de un producto desde el modal; en el otro dispositivo se ve la foto nueva y la
+      anterior se borra del bucket.
+- [ ] **90.** En el celular: el modal de editar precio con el teclado abierto deja ver el campo y **Guardar cambios**;
+      Borrar desde una fila con TalkBack o VoiceOver anuncia "Precio de … borrado" y el foco queda en **Deshacer**.
+
 ## Resultados
 
 Pruebas del 25/11/2026 en la computadora (Chrome, build local de `dev` con la base real de Precios Claros, sin
