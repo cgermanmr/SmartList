@@ -1,6 +1,6 @@
 # SPEC 40 — Mis aportes y editar comercios
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** [SPEC 14](14-carrito-por-comercio.md), [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 23](23-validacion-de-precios.md), [SPEC 26](26-cargar-precio-en-el-comercio.md), [SPEC 33](33-eliminar-producto.md), [SPEC 35](35-direccion-y-punto-del-comercio.md), [SPEC 36](36-vinculo-solo-en-productos-a-mano.md)
 > **Fecha:** 2026-11-29
 > **Objetivo:** Una página **Mis aportes**, a la que se entra desde Cuenta, que lista los comercios, productos y precios propios, con una página por comercio que muestra sus productos y precios y permite editarlo o eliminarlo.
