@@ -1,12 +1,14 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { Check, ScanBarcode } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { ManualEanError } from '@/components/ManualProductFields';
 import PriceProductPicker, { useEanLookup } from '@/components/PriceProductPicker';
 import PriceStorePicker from '@/components/PriceStorePicker';
 import { EanAnswer } from '@/components/useManualEan';
+import { useStartVisit } from '@/components/useStartVisit';
 import { formatDayMonth, formatMoney } from '@/lib/format';
 import { toGtin13 } from '@/lib/gtin';
 import { uniqueId } from '@/lib/ids';
@@ -16,6 +18,7 @@ import { savePhoto } from '@/lib/photo-sync';
 import { priceAt, PriceProductChoice, resolvePriceProduct } from '@/lib/price-form';
 import { checkEan, ProductForm } from '@/lib/product-form';
 import { getPricesForProduct, useStore } from '@/lib/store';
+import { visitPrices } from '@/lib/visit';
 
 interface Errors {
   store?: string;
@@ -58,6 +61,9 @@ export default function PriceForm() {
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { searching, resolve, cancel } = useEanLookup(chooseProduct);
+  // Cargar en un comercio (spec 41): la visita en curso y "Cargar varios acá"
+  const visit = useStore(s => s.visit);
+  const { begin, dialog } = useStartVisit();
 
   const storeBlock = useRef<HTMLElement>(null);
   const productInput = useRef<HTMLInputElement>(null);
@@ -214,8 +220,21 @@ export default function PriceForm() {
 
   return (
     <>
+      {visit && (
+        <div className="mb-4 flex items-center gap-3 rounded-2xl bg-primary-700 py-2 pl-3 pr-2 text-white">
+          <ScanBarcode aria-hidden="true" className="size-5 shrink-0 text-accent-400" />
+          <p className="min-w-0 flex-1 text-sm">
+            Estás cargando en <span className="font-semibold break-words">{visit.store.name}</span>
+            <span className="tabular-nums"> · {visitPrices(visit, prices).length === 1 ? '1 precio' : `${visitPrices(visit, prices).length} precios`}</span>
+          </p>
+          <Link href="/cargar-en"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-white/15 px-3 font-semibold hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+            Seguir
+          </Link>
+        </div>
+      )}
       <form onSubmit={e => void submit(e)} noValidate className="space-y-4">
-        <PriceStorePicker ref={storeBlock} value={store} onChange={chooseStore} error={errors.store} />
+        <PriceStorePicker ref={storeBlock} value={store} onChange={chooseStore} error={errors.store} onLoadMany={begin} />
 
         <PriceProductPicker
           value={choice}
@@ -263,6 +282,7 @@ export default function PriceForm() {
 
         <button type="submit" className="btn-primary w-full">Guardar precio</button>
       </form>
+      {dialog}
 
       {/* Aviso al guardar: fijo abajo, como el de Buscar. La región queda montada para que se anuncie */}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex justify-center md:bottom-14">

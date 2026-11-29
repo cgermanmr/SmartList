@@ -1,9 +1,9 @@
 'use client';
 
-import { MapPin, Pencil, Trash2 } from 'lucide-react';
+import { MapPin, Pencil, ScanBarcode, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useState } from 'react';
 import BranchMap from '@/components/BranchMap';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import ProductImage from '@/components/ProductImage';
@@ -12,6 +12,7 @@ import { useAuth } from '@/components/useAuth';
 import { useNow } from '@/components/useNow';
 import { useProductPhotos } from '@/components/useProductPhotos';
 import { useSepaImages } from '@/components/useSepaImages';
+import { useStartVisit } from '@/components/useStartVisit';
 import { formatDate, formatDayMonth, formatMoney } from '@/lib/format';
 import {
   OwnStore, ownStores, storeCounts, storeDeleteBlockedReason, storeDeleteMessage, storePageUrl, storeProducts,
@@ -44,6 +45,19 @@ export default function StorePage() {
   const [moved, setMoved] = useState<{ from: string; to: string } | null>(null);
   /** Se eliminó: no hay que mostrar "ya no está" mientras se sale */
   const [leaving, setLeaving] = useState(false);
+
+  // Aviso que dejó Cargar en un comercio al terminar: "Cargaste N precios en <comercio>" (spec 41)
+  const flash = useStore(s => s.flash);
+  const setFlash = useStore(s => s.setFlash);
+  const takeFlash = useEffectEvent((text: string) => {
+    show(text);
+    setFlash(null);
+  });
+  useEffect(() => {
+    if (flash === null) return;
+    const timer = setTimeout(() => takeFlash(flash));
+    return () => clearTimeout(timer);
+  }, [flash]);
 
   const param = searchParams.get('k') ?? '';
   const key = moved && moved.from === param ? moved.to : param;
@@ -101,6 +115,7 @@ function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProp
   const [deleting, setDeleting] = useState(false);
   const [map, setMap] = useState<MapStop[] | null>(null);
   const reasonId = useId();
+  const { begin, dialog } = useStartVisit();
 
   const { name, address, barrio } = store.store;
   const place = [address, barrio].filter(Boolean).join(', ');
@@ -130,6 +145,11 @@ function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProp
       </header>
 
       <div className="mb-6 flex flex-wrap gap-2">
+        {/* Cargar en un comercio (spec 41): también en una sucursal de Precios Claros */}
+        <button type="button" onClick={() => begin(store.store)}
+          className={`${ACTION} border-primary-700 bg-primary-700 text-white hover:bg-primary-800 focus-visible:ring-primary-500`}>
+          <ScanBarcode aria-hidden="true" className="size-5" /> Cargar precios acá
+        </button>
         {!store.fromSepa && (
           <button type="button" onClick={() => setEditing(true)}
             className={`${ACTION} border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 focus-visible:ring-primary-500`}>
@@ -177,6 +197,7 @@ function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProp
         onCancel={() => setDeleting(false)}
       />
       <BranchMap stops={map} onClose={() => setMap(null)} />
+      {dialog}
       <BottomNotice text={notice} />
     </div>
   );

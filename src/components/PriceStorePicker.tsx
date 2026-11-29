@@ -1,6 +1,6 @@
 'use client';
 
-import { LocateFixed, MapPin, Store } from 'lucide-react';
+import { LocateFixed, MapPin, ScanBarcode, Store } from 'lucide-react';
 import { Ref, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { formatDistance, LatLng } from '@/lib/geo';
 import { geolocationAvailable, LOCATION_ERROR_MESSAGE, LocationError, requestPosition } from '@/lib/location';
@@ -28,6 +28,10 @@ interface Props {
   error?: string;
   /** Contenedor del bloque: Cargar precio enfoca su primer control cuando falta el comercio */
   ref?: Ref<HTMLElement>;
+  /** Título del bloque; "Comercio *" en Cargar precio */
+  title?: string;
+  /** "Cargar varios acá" al lado de Cambiar: empieza una visita en ese comercio (spec 41) */
+  onLoadMany?: (store: StoreRef) => void;
 }
 
 type Gps =
@@ -40,7 +44,7 @@ type Gps =
  * Bloque "Comercio" de Cargar precio (spec 26): "Usar mi ubicación" (sucursales de Precios Claros a menos de 200 m),
  * los comercios usados o "Otro comercio". La posición se lee una vez y no cambia la ubicación guardada de la app.
  */
-export default function PriceStorePicker({ value, onChange, error, ref }: Props) {
+export default function PriceStorePicker({ value, onChange, error, ref, title = 'Comercio *', onLoadMany }: Props) {
   const titleId = useId();
   const errorId = useId();
 
@@ -49,7 +53,7 @@ export default function PriceStorePicker({ value, onChange, error, ref }: Props)
     const located = value.lat !== undefined && value.lng !== undefined;
     return (
       <section ref={ref} aria-labelledby={titleId} className="card p-4">
-        <h2 id={titleId} className="font-semibold mb-2">Comercio *</h2>
+        <h2 id={titleId} className="font-semibold mb-2">{title}</h2>
         <div className="flex items-center gap-3 rounded-xl bg-primary-50 px-3 py-2">
           {located
             ? <MapPin aria-hidden="true" className="size-5 shrink-0 text-primary-700" />
@@ -63,13 +67,19 @@ export default function PriceStorePicker({ value, onChange, error, ref }: Props)
             Cambiar
           </button>
         </div>
+        {onLoadMany && (
+          <button type="button" onClick={() => onLoadMany(value)} className={`${LINK_CLASS} mt-1`}>
+            <ScanBarcode aria-hidden="true" className="mr-1 size-4" />
+            Cargar varios acá
+          </button>
+        )}
       </section>
     );
   }
 
   return (
     <section ref={ref} aria-labelledby={titleId} className="card p-4">
-      <h2 id={titleId} className="font-semibold">Comercio *</h2>
+      <h2 id={titleId} className="font-semibold">{title}</h2>
       {error && <p id={errorId} role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
       <StoreChooser onChoose={onChange} describedBy={error ? errorId : undefined} />
     </section>

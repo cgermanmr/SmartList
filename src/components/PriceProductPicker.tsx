@@ -1,7 +1,8 @@
 'use client';
 
 import { CirclePlus } from 'lucide-react';
-import { Ref, useId, useRef, useState } from 'react';
+import { Ref, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { cameraAvailable } from '@/lib/barcode';
 import { formatSize } from '@/lib/format';
 import { toGtin13 } from '@/lib/gtin';
 import { Product } from '@/lib/models';
@@ -93,6 +94,14 @@ interface Props {
   /** Buscador (sin producto) o campo Nombre (producto nuevo): Cargar precio lo enfoca */
   inputRef?: Ref<HTMLInputElement>;
   eanRef?: Ref<HTMLInputElement>;
+  /**
+   * Cargar en un comercio (spec 41): "Leer código" grande arriba del buscador ("o buscá el producto"), en lugar del
+   * botón del lector al lado del campo
+   */
+  bigScan?: boolean;
+  scanRef?: Ref<HTMLButtonElement>;
+  /** Imagen del producto elegido; 48 px en Cargar precio */
+  imageSize?: 48 | 64;
 }
 
 function details(parts: (string | null | undefined)[]): string {
@@ -144,7 +153,7 @@ export default function PriceProductPicker(props: Props) {
       ) : (
         <>
           <h2 id={titleId} className="font-semibold mb-2">Producto *</h2>
-          <ChosenProduct choice={value} onChangeProduct={onChangeProduct} />
+          <ChosenProduct choice={value} onChangeProduct={onChangeProduct} imageSize={props.imageSize ?? 48} />
         </>
       )}
     </section>
@@ -161,10 +170,13 @@ function answerFromSearch(query: string, search: SepaSearchState): EanAnswer | n
   return sepa ? { ean, status: 'sepa', sepa } : { ean, status: 'missing' };
 }
 
+const noSubscribe = () => () => {};
+
 function ProductSearch({
-  query, onQueryChange, onChoose, searching, onScan, onManual, error, inputRef, sepaSearch, titleId,
+  query, onQueryChange, onChoose, searching, onScan, onManual, error, inputRef, sepaSearch, titleId, bigScan, scanRef,
 }: Props & { sepaSearch: SepaSearchState; titleId: string }) {
   const products = useStore(s => s.products);
+  const camera = useSyncExternalStore(noSubscribe, cameraAvailable, () => false);
   const errorId = useId();
   const text = query.trim();
   const own = text ? filterProducts(products, text).slice(0, OWN_LIMIT) : [];
@@ -186,7 +198,15 @@ function ProductSearch({
 
   return (
     <>
-      <label id={titleId} htmlFor={`${titleId}-search`} className="block font-semibold mb-2">Producto *</label>
+      {bigScan && camera && (
+        <div className="mb-4">
+          <ScanButton variant="big" onDetected={onScan} buttonRef={scanRef} />
+        </div>
+      )}
+      <label id={titleId} htmlFor={`${titleId}-search`}
+        className={bigScan ? 'mb-2 block text-sm font-semibold text-gray-700' : 'mb-2 block font-semibold'}>
+        {bigScan ? (camera ? 'o buscá el producto' : 'Buscá el producto') : 'Producto *'}
+      </label>
       <div className="flex gap-2">
         <input
           id={`${titleId}-search`}
@@ -201,7 +221,7 @@ function ProductSearch({
           aria-describedby={error ? errorId : undefined}
           className="input-field min-w-0 flex-1"
         />
-        <ScanButton onDetected={onScan} />
+        {!bigScan && <ScanButton onDetected={onScan} />}
       </div>
       {error && <p id={errorId} role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
       <div role="status">
@@ -261,9 +281,10 @@ function ProductSearch({
 }
 
 /** Producto elegido: propio o del catálogo (caso A) */
-function ChosenProduct({ choice, onChangeProduct }: {
+function ChosenProduct({ choice, onChangeProduct, imageSize }: {
   choice: Extract<PriceProductChoice, { kind: 'own' | 'sepa' }>;
   onChangeProduct: () => void;
+  imageSize: 48 | 64;
 }) {
   // Del catálogo, el nombre con el que se va a crear (productFromSepa)
   const name = choice.kind === 'own' ? choice.product.name : suggestedName(choice.sepa);
@@ -276,7 +297,7 @@ function ChosenProduct({ choice, onChangeProduct }: {
 
   return (
     <div className="flex items-center gap-3 rounded-xl bg-primary-50 px-3 py-2">
-      <ProductImage src={src} name={name} size={48} />
+      <ProductImage src={src} name={name} size={imageSize} />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold break-words">{name}</span>
         {info && <span className="block text-sm text-gray-600 break-words">{info}</span>}

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CartItem, Price, Product, Purchase, StoreRef } from './models';
+import { CartItem, Price, Product, Purchase, StoreRef, Visit } from './models';
 import type { SepaProduct } from './sepa';
 import type { SharedLoad } from './shared-cart';
-import { CALCULATOR_KEY, CART_KEY, LOCATION_KEY, PRICES_KEY, PRODUCTS_KEY, PURCHASES_KEY, defaultCalculator } from './storage';
+import { CALCULATOR_KEY, CART_KEY, LOCATION_KEY, PRICES_KEY, PRODUCTS_KEY, PURCHASES_KEY, VISIT_KEY, defaultCalculator } from './storage';
 import {
   filterProducts, getCartStores, getCartTotal, getLastPurchasedPrice, getPriceStats, getRecentStorePrices,
-  NO_BARRIO, groupCartByStore, initialCartPrice, priceStoreRef, purchasesWithProduct, purchaseStoreRef,
+  NO_BARRIO, groupCartByStore, initialCartPrice, onUserDataChange, priceStoreRef, purchasesWithProduct, purchaseStoreRef,
   storeKey, useStore,
 } from './store';
 
@@ -1239,5 +1239,235 @@ describe('deleteStore', () => {
 
   it('sin clave devuelve false', () => {
     expect(useStore.getState().deleteStore('')).toBe(false);
+  });
+});
+
+// ── Visita a un comercio (spec 41) ────────────────────────
+
+describe('visita', () => {
+  const COTO: StoreRef = { name: 'Coto', barrio: 'Caballito', lat: -34.6, lng: -58.43 };
+  const DIA: StoreRef = { name: 'Día', barrio: 'Almagro' };
+  const price = (id: string, amount = 100, store: StoreRef = COTO, date = new Date('2026-11-29T12:00:00.000Z')): Price =>
+    ({ id, productId: 'a', amount, date, barrio: store.barrio ?? NO_BARRIO, store: store.name, storeRef: store });
+
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({ products: [{ id: 'a', name: 'Leche' }], prices: [] });
+  });
+
+  describe('hydrate', () => {
+    it('carga la visita guardada', () => {
+      useStore.setState(initialState, true);
+      const visit: Visit = { store: COTO, startedAt: new Date(Date.now() - 3_600_000).toISOString(), priceIds: ['p1'] };
+      storage.setItem(VISIT_KEY, JSON.stringify(visit));
+      useStore.getState().hydrate();
+      expect(useStore.getState().visit).toEqual(visit);
+    });
+
+    it('una visita vencida no se carga y se borra la clave', () => {
+      useStore.setState(initialState, true);
+      const visit: Visit = { store: COTO, startedAt: new Date(Date.now() - 13 * 3_600_000).toISOString(), priceIds: [] };
+      storage.setItem(VISIT_KEY, JSON.stringify(visit));
+      useStore.getState().hydrate();
+      expect(useStore.getState().visit).toBeNull();
+      expect(storage.getItem(VISIT_KEY)).toBeNull();
+    });
+  });
+
+  describe('startVisit y endVisit', () => {
+    it('empieza la visita sin precios y la guarda', () => {
+      useStore.getState().startVisit(COTO);
+      const { visit } = useStore.getState();
+      expect(visit).toMatchObject({ store: COTO, priceIds: [] });
+      expect(Number.isNaN(new Date(visit!.startedAt).getTime())).toBe(false);
+      expect(saved<Visit>(VISIT_KEY)).toEqual(visit);
+    });
+
+    it('en el mismo comercio sigue la que está', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.getState().saveVisitPrice(price('p1'));
+      const before = useStore.getState().visit;
+      useStore.getState().startVisit({ name: ' coto ', barrio: 'caballito' });
+      expect(useStore.getState().visit).toBe(before);
+    });
+
+    it('en otro comercio la reemplaza', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.getState().saveVisitPrice(price('p1'));
+      useStore.getState().startVisit(DIA);
+      expect(useStore.getState().visit).toMatchObject({ store: DIA, priceIds: [] });
+    });
+
+    it('terminar borra la visita y la clave; los precios quedan', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.getState().saveVisitPrice(price('p1'));
+      useStore.getState().endVisit();
+      expect(useStore.getState().visit).toBeNull();
+      expect(storage.getItem(VISIT_KEY)).toBeNull();
+      expect(useStore.getState().prices.map(p => p.id)).toEqual(['p1']);
+    });
+
+    it('la visita no pasa por onUserDataChange', () => {
+      const listener = vi.fn();
+      onUserDataChange(listener);
+      try {
+        useStore.getState().startVisit(COTO);
+        useStore.getState().endVisit();
+      } finally {
+        onUserDataChange(null);
+      }
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('saveVisitPrice', () => {
+    beforeEach(() => useStore.getState().startVisit(COTO));
+
+    it('guarda el precio y suma su id a la visita, en un solo cambio', () => {
+      const listener = vi.fn();
+      const stop = useStore.subscribe(listener);
+      useStore.getState().saveVisitPrice(price('p1'));
+      stop();
+      expect(listener).toHaveBeenCalledTimes(1);
+      const s = useStore.getState();
+      expect(s.prices.map(p => p.id)).toEqual(['p1']);
+      expect(s.visit!.priceIds).toEqual(['p1']);
+      expect(saved<Price[]>(PRICES_KEY).map(p => p.id)).toEqual(['p1']);
+      expect(saved<Visit>(VISIT_KEY).priceIds).toEqual(['p1']);
+    });
+
+    it('con replaceId cambia el monto y la fecha de ese precio, sin sumar otro', () => {
+      useStore.setState({ prices: [price('viejo', 100)] });
+      const date = new Date('2026-11-29T15:00:00.000Z');
+      useStore.getState().saveVisitPrice(price('nuevo', 120, COTO, date), 'viejo');
+      const s = useStore.getState();
+      expect(s.prices).toHaveLength(1);
+      expect(s.prices[0]).toMatchObject({ id: 'viejo', amount: 120, date, storeRef: COTO });
+      expect(s.visit!.priceIds).toEqual(['viejo']);
+    });
+
+    it('reemplazar uno que ya está en la visita no repite el id', () => {
+      useStore.getState().saveVisitPrice(price('p1', 100));
+      useStore.getState().saveVisitPrice(price('p2', 110));
+      useStore.getState().saveVisitPrice(price('p3', 130), 'p1');
+      expect(useStore.getState().visit!.priceIds).toEqual(['p1', 'p2']);
+      expect(useStore.getState().prices.find(p => p.id === 'p1')!.amount).toBe(130);
+    });
+
+    it('un replaceId que ya no existe guarda el precio nuevo', () => {
+      useStore.getState().saveVisitPrice(price('p1'), 'borrado');
+      expect(useStore.getState().prices.map(p => p.id)).toEqual(['p1']);
+      expect(useStore.getState().visit!.priceIds).toEqual(['p1']);
+    });
+
+    it('con cuenta, el precio pasa por onUserDataChange', () => {
+      const listener = vi.fn();
+      onUserDataChange(listener);
+      try {
+        useStore.getState().saveVisitPrice(price('p1'));
+      } finally {
+        onUserDataChange(null);
+      }
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener.mock.calls[0][1].prices.map((p: Price) => p.id)).toEqual(['p1']);
+    });
+  });
+
+  describe('deletePrice y restoreVisitPrice', () => {
+    beforeEach(() => {
+      useStore.getState().startVisit(COTO);
+      for (const id of ['p1', 'p2', 'p3']) useStore.getState().saveVisitPrice(price(id));
+    });
+
+    it('borra el precio y lo saca de la visita; el producto queda', () => {
+      const before = useStore.getState();
+      useStore.getState().deletePrice('p2');
+      const s = useStore.getState();
+      expect(s.prices.map(p => p.id)).toEqual(['p1', 'p3']);
+      expect(s.visit!.priceIds).toEqual(['p1', 'p3']);
+      expect(s.products).toBe(before.products);
+    });
+
+    it('borra un precio fuera de la visita sin tocarla', () => {
+      useStore.setState(s => ({ prices: [...s.prices, price('otro', 100, DIA)] }));
+      const visit = useStore.getState().visit;
+      useStore.getState().deletePrice('otro');
+      expect(useStore.getState().prices.map(p => p.id)).toEqual(['p1', 'p2', 'p3']);
+      expect(useStore.getState().visit).toBe(visit);
+    });
+
+    it('un id que no existe no cambia nada', () => {
+      const before = useStore.getState();
+      useStore.getState().deletePrice('nada');
+      expect(useStore.getState()).toBe(before);
+    });
+
+    it('Deshacer vuelve a poner el mismo precio en su lugar de la visita', () => {
+      const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
+      useStore.getState().deletePrice('p2');
+      useStore.getState().restoreVisitPrice(removed, 1);
+      const s = useStore.getState();
+      expect(s.visit!.priceIds).toEqual(['p1', 'p2', 'p3']);
+      expect(s.prices.find(p => p.id === 'p2')).toEqual(removed);
+    });
+
+    it('Deshacer con un índice fuera de rango lo pone al final, sin repetir', () => {
+      const removed = useStore.getState().prices.find(p => p.id === 'p3')!;
+      useStore.getState().deletePrice('p3');
+      useStore.getState().restoreVisitPrice(removed, 9);
+      useStore.getState().restoreVisitPrice(removed, 0);
+      expect(useStore.getState().visit!.priceIds).toEqual(['p1', 'p2', 'p3']);
+      expect(useStore.getState().prices.filter(p => p.id === 'p3')).toHaveLength(1);
+    });
+  });
+
+  describe('con otras acciones', () => {
+    it('resetUserData borra la visita', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.getState().resetUserData();
+      expect(useStore.getState().visit).toBeNull();
+      expect(storage.getItem(VISIT_KEY)).toBeNull();
+    });
+
+    it('editStore cambia el comercio de la visita', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.getState().saveVisitPrice(price('p1'));
+      const EDITED: StoreRef = { name: 'Coto Express', barrio: 'Caballito' };
+      useStore.getState().editStore(['coto|caballito'], EDITED);
+      const s = useStore.getState();
+      expect(s.visit).toMatchObject({ store: EDITED, priceIds: ['p1'] });
+      expect(s.prices[0].storeRef).toEqual(EDITED);
+    });
+
+    it('editStore de otro comercio no toca la visita', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.setState({ prices: [price('d1', 100, DIA)] });
+      const visit = useStore.getState().visit;
+      useStore.getState().editStore(['día|almagro'], { name: 'Dia', barrio: 'Almagro' });
+      expect(useStore.getState().visit).toBe(visit);
+    });
+
+    it('editStore del comercio de una visita sin precios la actualiza igual', () => {
+      useStore.getState().startVisit(DIA);
+      const EDITED: StoreRef = { name: 'Dia %', barrio: 'Almagro' };
+      useStore.getState().editStore(['día|almagro'], EDITED);
+      expect(useStore.getState().visit!.store).toEqual(EDITED);
+    });
+
+    it('deleteStore termina la visita de ese comercio', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.getState().saveVisitPrice(price('p1'));
+      expect(useStore.getState().deleteStore('coto|caballito')).toBe(true);
+      expect(useStore.getState().visit).toBeNull();
+      expect(useStore.getState().prices).toEqual([]);
+    });
+
+    it('deleteStore de otro comercio no toca la visita', () => {
+      useStore.getState().startVisit(COTO);
+      useStore.setState({ prices: [price('d1', 100, DIA)] });
+      const visit = useStore.getState().visit;
+      useStore.getState().deleteStore('día|almagro');
+      expect(useStore.getState().visit).toBe(visit);
+    });
   });
 });

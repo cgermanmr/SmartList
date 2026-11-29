@@ -94,9 +94,9 @@ El comercio, en los tres casos:
 
 - **Mis aportes** ([spec 40](../../specs/40-mis-aportes-y-editar-comercios.md), hecha): los comercios, productos y
   precios propios, la página de cada comercio y editar o eliminar un comercio cargado a mano. Siguen:
-  - **Spec 41 — Cargar en un comercio** ([spec 41](../../specs/41-cargar-en-un-comercio.md)): elegir un comercio y
-    leer un producto tras otro para cargarle el precio, o darlo de alta si no aparece. La página del comercio suma
-    "Cargar precios acá".
+  - **Cargar en un comercio** ([spec 41](../../specs/41-cargar-en-un-comercio.md), hecha): elegir un comercio y leer
+    o buscar un producto tras otro para cargarle el precio, o darlo de alta si no aparece, con la lista de lo cargado
+    en la visita. La página del comercio suma "Cargar precios acá".
   - **Spec 42 — Editar productos y precios** desde Mis aportes y desde la página del comercio (hoy cada fila lleva
     al detalle).
 

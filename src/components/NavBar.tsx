@@ -9,7 +9,7 @@ import CartBadge from '@/components/CartBadge';
 const LINKS: { href: string; label: string; icon: LucideIcon; match?: string[] }[] = [
   { href: '/',            label: 'Buscar',    icon: Search       },
   { href: '/favoritos',   label: 'Favoritos', icon: Star         },
-  { href: '/upload',      label: 'Cargar',    icon: CirclePlus   },
+  { href: '/upload',      label: 'Cargar',    icon: CirclePlus, match: ['/cargar-en'] },
   { href: '/cart',        label: 'Carrito',   icon: ShoppingCart },
   { href: '/purchases',   label: 'Historial', icon: ReceiptText, match: ['/gastos'] },
   // "Calcular": con 6 pestañas a 375 px, "Calculadora" no entra (spec 39)

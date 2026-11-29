@@ -10,6 +10,7 @@ export const CALCULATOR_KEY = 'preciolocal_calculator';
 export const LOCATION_KEY   = 'preciolocal_location';
 export const OUTBOX_KEY     = 'preciolocal_outbox';  // cambios sin subir a la cuenta (spec 21)
 export const SYNC_KEY       = 'preciolocal_sync';    // { userId, cursor } de la sincronización (spec 21)
+export const VISIT_KEY      = 'preciolocal_visit';   // visita en curso a un comercio (spec 41); no se sincroniza
 
 export function removeFromStorage(key: string): void {
   try {

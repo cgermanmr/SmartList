@@ -1,5 +1,7 @@
 'use client';
 
+import { ScanBarcode } from 'lucide-react';
+import Link from 'next/link';
 import { KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNow } from '@/components/useNow';
 import { ownPriceRows, ownStores } from '@/lib/own-stores';
@@ -66,6 +68,12 @@ export default function MyContributionsPage() {
     <div className="mx-auto max-w-2xl">
       <BackLink href="/cuenta">Cuenta</BackLink>
       <h1 className="mb-4 text-3xl font-bold">Mis aportes</h1>
+
+      {/* Cargar en un comercio (spec 41): con una visita en curso la sigue; si no, pide el comercio */}
+      <Link href="/cargar-en" className="btn-primary mb-5 flex w-full items-center justify-center gap-2">
+        <ScanBarcode aria-hidden="true" className="size-5" />
+        Cargar en un comercio
+      </Link>
 
       <div role="tablist" aria-label="Mis aportes" className="mb-5 flex border-b border-gray-200">
         {TABS.map(key => {

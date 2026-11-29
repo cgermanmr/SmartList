@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatDate, formatDateTime, formatIsoDate, formatTimeAgo, formatMoney, formatMonth, formatNumber, formatPct, formatPctChange, formatSize, initialOf,
+  formatDate, formatDateTime, formatIsoDate, formatTimeAgo, formatMoney, formatMonth, formatNumber, formatPct, formatPctChange, formatSize, formatTime, initialOf,
   monthName, shortMonth,
 } from './format';
 
@@ -42,6 +42,11 @@ describe('format', () => {
 
   it('fecha y hora dd/MM/yyyy HH:mm', () => {
     expect(formatDateTime(new Date(2026, 9, 28, 9, 5))).toBe('28/10/2026 09:05');
+  });
+
+  it('formatTime: HH:mm en 24 h', () => {
+    expect(formatTime(new Date(2026, 10, 29, 9, 5))).toBe('09:05');
+    expect(formatTime(new Date(2026, 10, 29, 18, 40).toISOString())).toBe('18:40');
   });
 
   it('meses: nombre, mes y año, nombre corto', () => {

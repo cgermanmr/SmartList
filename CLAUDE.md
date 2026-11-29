@@ -131,6 +131,10 @@ src/
 │   │                           #   ShowMore, useNotice, BottomNotice); comercio/: page.tsx (Suspense) + StorePage.tsx
 │   │                           #   (useSearchParams: ?k=<storeKey>; encabezado, Editar, Mapa, Eliminar, productos
 │   │                           #   desplegables) + EditStoreDialog.tsx (OtherStoreForm con initial, juntar, aviso del grupo)
+│   ├── cargar-en/              # Cargar en un comercio (spec 41): page.tsx (Suspense) + LoadVisit.tsx (useSearchParams:
+│   │                           #   ?ean=&monto=; sin visita, PriceStorePicker; con visita, VisitBar fija, producto, contexto
+│   │                           #   del precio, Precio y Guardar, avisos con Deshacer) + VisitList.tsx (Cargados ahora:
+│   │                           #   Editar en línea y Borrar)
 │   ├── privacidad/page.tsx     # Qué se guarda, dónde y cómo borrarlo (Server Component)
 │   └── not-found.tsx           # Redirige a /
 ├── assets/                     # Rubik-SemiBold.ttf (OFL, Rubik-OFL.txt) para opengraph-image: el build no la descarga
@@ -174,7 +178,10 @@ src/
 │   ├── ReferencePrice.tsx      # Tarjeta "Precio de referencia" del detalle; colores de la comparación
 │   ├── DuplicateProduct.tsx    # Aviso "Ya tenés este producto: <nombre>" con link a su detalle
 │   ├── BarcodeScanner.tsx      # Lector de códigos de barras: <dialog> a pantalla completa con la cámara e ingreso manual
-│   ├── ScanButton.tsx          # Botón que abre el lector; solo si el navegador puede pedir la cámara
+│   ├── ScanButton.tsx          # Botón que abre el lector; solo si el navegador puede pedir la cámara; variant 'big':
+│   │                           #   "Leer código" a todo el ancho (spec 41)
+│   ├── useStartVisit.tsx       # Hook: empezar una visita e ir a /cargar-en; con otra visita con precios, ConfirmDialog
+│   │                           #   "Empezar acá" (spec 41)
 │   ├── ScanOffer.tsx           # Oferta del lector en Buscar (spec 24): propio o del catálogo, comercios cercanos
 │   │                           #   (resumen + 3), precios por cadena, "¿Cuánto sale acá?" y "Cargar precio acá"; ScanResult
 │   ├── PriceStorePicker.tsx    # Bloque "Comercio" de Cargar precio: GPS (sucursales a menos de 200 m), comercios
@@ -236,7 +243,8 @@ src/
     │                           #   Dudosos del grupo) o la referencia, y contra el último precio propio; centsDiff
     ├── basket.ts               # ¿Dónde conviene el carrito?: basketLines, compareNearby, compareChains, savingsLine,
     │                           #   withoutEanLabel (spec 25)
-    ├── format.ts               # formatMoney, formatNumber, formatPctChange, formatDate, formatDateTime, initialOf, ... (es-AR);
+    ├── format.ts               # formatMoney, formatNumber, formatPctChange, formatDate, formatDateTime, formatTime,
+    │                           #   initialOf, ... (es-AR);
     │                           #   meses con nombres propios: formatMonth, monthName, shortMonth
     ├── payment-methods.ts      # PAYMENT_METHODS (sin íconos), NO_PAYMENT y paymentLabel (id o label → label)
     ├── spending.ts             # Gasto mensual desde Purchase: monthKey, availableMonths, monthSummary,
@@ -274,6 +282,8 @@ src/
     ├── product-delete.ts       # Eliminar producto (spec 33): deleteBlockedReason y deleteMessage
     ├── favorites.ts            # Favoritos (spec 37): isFavorite y splitFavorites (los favoritos del más reciente al
     │                           #   más viejo y el resto en su orden)
+    ├── visit.ts                # Visita a un comercio (spec 41): VISIT_HOURS, parseVisit, loadVisit, todayPriceAt,
+    │                           #   lastPriceAt, lastPriceElsewhere, visitPrices y parseAmount
     ├── own-stores.ts           # Mis aportes (spec 40): ownStores, filterStores, storeCounts, storePageUrl, storeProducts,
     │                           #   mergeTarget, applyStoreEdit, storeDeleteBlockedReason, storeDeleteMessage,
     │                           #   purchasesWithStore, ownPriceRows y filterPriceRows
@@ -363,6 +373,15 @@ src/
   saca el comercio de sus ítems del carrito, salvo con alguna compra (`purchasesWithStore`) o `sepaId`: entonces
   devuelve `false` sin cambiar nada. La página del comercio vive en `?k=<storeKey>` (`storePageUrl`); después de editar
   con otra clave, `router.replace` a la nueva; después de eliminar, `router.replace('/mis-aportes')` con `flash`
+- **Visita a un comercio** ([SPEC 41](specs/41-cargar-en-un-comercio.md)) — `visit` del store (`{ store, startedAt,
+  priceIds }`, una a la vez) se guarda en `preciolocal_visit` y **no se sincroniza** (no pasa por `onUserDataChange`); sus
+  precios y productos sí, como cualquier otro. `hydrate` la carga con `loadVisit` (en `visit.ts` y no en `storage.ts`:
+  `visit.ts` usa `storeKey` del store y `storage.ts` no puede depender de él); vencida (más de 12 h) o inválida, borra la
+  clave. `startVisit` en el mismo `storeKey` sigue la que está. `saveVisitPrice(price, replaceId?)` guarda el precio o
+  cambia monto y fecha del de hoy en ese comercio (`todayPriceAt`, el más reciente) y suma el id a la visita, en **un solo
+  `set`**; `deletePrice` (general, también para la spec 42) lo saca de la visita; `restoreVisitPrice` lo vuelve a poner en
+  su posición (Deshacer). `editStore` cambia `visit.store` si tiene una de las claves editadas y `deleteStore` termina la
+  visita de ese comercio. `resetUserData` y `forgetAccount` (cuenta borrada desde otro dispositivo) también la borran
 - **Origen del producto** ([SPEC 36](specs/36-vinculo-solo-en-productos-a-mano.md)) — `Product.origin` se escribe al
   crearlo: `'sepa'` desde `productFromSepa` (Buscar, el lector, Cargar precio con un resultado del catálogo, un carrito
   compartido con el EAN en el catálogo) y en Agregar producto si el EAN guardado es el del último producto del catálogo
@@ -560,6 +579,7 @@ src/
 | `preciolocal_location` | `{ location: UserLocation \| null, radiusKm }` | Sin ubicación, 3 km |
 | `preciolocal_outbox` | `SyncRecord[]`: cambios sin subir a la cuenta (spec 21) | sin clave |
 | `preciolocal_sync` | `{ userId, cursor }`: dueño de los datos del teléfono y último `synced_at` bajado | sin clave |
+| `preciolocal_visit` | `Visit`: la visita en curso a un comercio (spec 41); no se sincroniza | sin clave |
 
 Las fotos propias (spec 27) no van en `localStorage`: están en **IndexedDB**, base `el-changuito`, almacén `photos`
 (`{ id, blob, uploaded }`, un JPEG por foto) y almacén `photo_deletes` (ids de fotos de la cuenta que hay que borrar
@@ -596,7 +616,8 @@ Al leer de localStorage, `Price.date` vuelve como **string**: siempre comparar c
 | `/product/[id]` | `app/product/[id]/page.tsx` | — | Detalle del producto |
 | `/cuenta` | `app/cuenta/page.tsx` | — (ícono del header) | Entrar, estado de la sincronización, salir, borrar la cuenta |
 | `/mis-aportes` | `app/mis-aportes/page.tsx` | — (desde Cuenta) | Comercios, productos y precios propios (spec 40) |
-| `/mis-aportes/comercio` | `app/mis-aportes/comercio/page.tsx` | — | Un comercio (`?k=<storeKey>`): sus productos, Editar, Mapa y Eliminar |
+| `/mis-aportes/comercio` | `app/mis-aportes/comercio/page.tsx` | — | Un comercio (`?k=<storeKey>`): sus productos, Cargar precios acá, Editar, Mapa y Eliminar |
+| `/cargar-en` | `app/cargar-en/page.tsx` | Cargar | Cargar en un comercio: un producto tras otro en la visita (`?ean=…&monto=…`) |
 | `/grupo` | `app/grupo/page.tsx` | — (desde Cuenta) | Crear un grupo o, con grupo, invitar, integrantes, apodo, compartir, salir |
 | `/grupo/unirse` | `app/grupo/unirse/page.tsx` | — | Unirse con el link de invitación (`?c=<código>`) |
 | `/grupo/validar` | `app/grupo/validar/page.tsx` | — (desde Grupo y Cuenta) | Por validar: votar los precios del grupo de los últimos 14 días |
@@ -666,6 +687,12 @@ interface Purchase {
   barrio?: string;   // solo si se conoce
   store?: string;    // una compra por comercio
   paymentMethod?: string;  // label ('Efectivo'); la versión Angular guardaba el id ('efectivo'): leer con paymentLabel
+}
+
+interface Visit {      // spec 41: la visita en curso a un comercio; solo en el teléfono
+  store: StoreRef;     // completo (sucursal SEPA o a mano, con coordenadas si tiene)
+  startedAt: string;   // ISO; vence a las 12 h
+  priceIds: string[];  // precios guardados en la visita, del primero al último
 }
 ```
 
@@ -750,6 +777,8 @@ interface CalculatorState {
   consulta, "Agregar producto", que navega a `/upload?tab=producto&ean=…`, y al lado **Cargar precio acá**
   ([SPEC 26](specs/26-cargar-precio-en-el-comercio.md)). En un propio o del catálogo, el link **Cargar precio acá**
   queda debajo de "¿Cuánto sale acá?": lleva a `/upload?tab=precio&ean=…` (con `&monto=…` si hay un monto escrito).
+  Debajo, **Cargar varios en un comercio** (spec 41) lleva a `/cargar-en?ean=…` con el mismo monto (también en un código
+  que no está, debajo de sus botones).
   Escribir en el buscador o leer otro código
   cierra la oferta (`key={scan.ean}`: nada pasa de un producto a otro)
   - **Comercios cercanos** (con ubicación, un `useNearbyPrices` propio de la oferta): `NearbyLine` y `NearbyStores`
@@ -811,6 +840,9 @@ interface CalculatorState {
     llevan dentro del radio
 
 ### Cargar (`/upload`)
+- **Con una visita activa** (spec 41), arriba de la pestaña Cargar precio: "Estás cargando en <comercio> · N precios" con
+  **Seguir** (a `/cargar-en`). En la tarjeta Comercio, con uno elegido, el link **Cargar varios acá** debajo de **Cambiar**
+  empieza una visita ahí (`useStartVisit`)
 - Tab **Cargar precio** ([SPEC 26](specs/26-cargar-precio-en-el-comercio.md), `PriceForm`): tres tarjetas en orden,
   **Comercio**, **Producto** y **Precio**, y "Guardar precio". Queda montada al cambiar de pestaña (`hidden`): el
   comercio elegido se conserva al navegar y se pierde al recargar. Validación al guardar, con el error junto al
@@ -825,7 +857,8 @@ interface CalculatorState {
     mano." / "No se pudo obtener tu ubicación. Elegí el comercio a mano.". **Comercios que usaste** (`recentStores`:
     hasta 5 de precios y compras, del más reciente, distintos por `storeKey`) y **Otro comercio** (nombre
     obligatorio, dirección, barrio y punto opcionales, ver *Otro comercio*; no es un `<form>`: Enter usa el comercio). El
-    barrio ya no es obligatorio. Elegido: nombre, dirección o barrio, ícono de ubicación si tiene coordenadas y **Cambiar**
+    barrio ya no es obligatorio. Elegido: nombre, dirección o barrio, ícono de ubicación si tiene coordenadas, **Cambiar** y
+    **Cargar varios acá** (spec 41)
   - **Producto** (`PriceProductPicker`): "Buscá un producto" con "Tus productos" (`filterProducts`, hasta 5) y "En
     Precios Claros" (sin los propios, imagen de 48 px), el lector y la carga a mano. Un código leído
     (`useEanLookup`): propio → ese; en el catálogo → el del catálogo; fuera, con error o sin Supabase → el formulario
@@ -1155,13 +1188,16 @@ interface CalculatorState {
 - **Precios** (`ownPriceRows`, del más nuevo; sin los de productos que ya no existen): producto, monto, comercio y barrio
   (o "Sin comercio") y `dd/mm/aaaa`; abre el detalle. Filtro por producto o comercio. Vacía: "Todavía no cargaste precios"
 - Muestra y borra el `flash` ("<nombre> eliminado", 3 s) y pasa a Comercios
+- Arriba de las pestañas, **Cargar en un comercio** (spec 41): a `/cargar-en` (con visita la sigue; sin visita pide el
+  comercio)
 - **Página del comercio** (`/mis-aportes/comercio?k=…`): link "Mis aportes", nombre (`<h1>`), dirección y barrio, "A
-  mano" o "Precios Claros" y los conteos. **Editar**, **Mapa** (con coordenadas; solo ícono en el celular) y **Eliminar**;
+  mano" o "Precios Claros" y los conteos. **Cargar precios acá** (spec 41, también en las sucursales: empieza la visita y
+  va a `/cargar-en`), **Editar**, **Mapa** (con coordenadas; solo ícono en el celular) y **Eliminar**;
   una sucursal del SEPA no tiene Editar ni Eliminar ("Sucursal de Precios Claros: sus datos no se editan."). Productos
   (`storeProducts`: con precio, carrito o compra ahí; primero el del precio más reciente, los sin precio por nombre): imagen,
   "Último $X · dd/mm · N precios" o "Sin precios acá", "En el carrito" / "En 2 compras"; la fila despliega (una a la vez)
   sus precios ahí y **Ver detalle**. Hasta 20 y "Ver N más"; filtro con más de 10. Clave que no existe: "Este comercio ya
-  no está en tus aportes" con **Ir a Mis aportes**
+  no está en tus aportes" con **Ir a Mis aportes**. Muestra y borra el `flash` "Cargaste N precios en <comercio>" (spec 41)
 - **Editar** (`EditStoreDialog`, pantalla completa en el celular): `OtherStoreForm` con `initial` y **Guardar cambios**;
   sin cambios cierra sin tocar nada. Con el nombre y el barrio de otro comercio propio, `ConfirmDialog` "Ya tenés Coto
   (Caballito). Se van a juntar…" con **Juntar**. Con un grupo y **Compartir mis precios**, el aviso ámbar "Los votos de
@@ -1169,6 +1205,35 @@ interface CalculatorState {
 - **Eliminar**: con compras, deshabilitado con "No se puede eliminar: está en N compras de tu historial. Podés
   editarlo."; si no, `ConfirmDialog` con `storeDeleteMessage` ("Se borran sus N precios y sus N productos del carrito
   pasan a "Sin comercio". No se puede deshacer.", con sesión "También en tus otros dispositivos.")
+
+### Cargar en un comercio (`/cargar-en`, [SPEC 41](specs/41-cargar-en-un-comercio.md))
+- Fuera de la barra (activa la pestaña Cargar, `match`). Entradas: **Cargar precios acá** (página del comercio), **Cargar
+  varios acá** (Cargar precio), **Cargar en un comercio** (Mis aportes) y **Cargar varios en un comercio** (oferta del
+  lector en Buscar, a `/cargar-en?ean=…` con `&monto=…` si hay algo en "¿Cuánto sale acá?"). Con una visita en otro
+  comercio que tiene precios, `ConfirmDialog` "Ya estás cargando en <comercio> (N precios). ¿Terminar esa visita y empezar
+  en <nuevo>?" con **Empezar acá**; sin precios la reemplaza sin preguntar
+- **Sin visita:** "Cargar en un comercio", "Elegí el comercio donde estás." y `PriceStorePicker` (GPS, usados y otro); al
+  elegir, empieza la visita. Con `?ean=`, el producto aparece después de elegir el comercio
+- **Con visita:** el comercio fijo arriba (`sticky -top-6`, como el buscador de Buscar): cartel `primary-700` con nombre,
+  dirección o barrio, "N cargados" en `accent-400` y **Terminar**. Debajo, `PriceProductPicker` con `bigScan`: **Leer
+  código** (`ScanButton` 'big', 56 px; sin cámara no está) y "o buscá el producto" con Tus productos, Precios Claros y
+  Cargar a mano (spec 34). El lector nunca se abre solo. Un código se resuelve con `useEanLookup`
+- **Producto elegido:** imagen de 64 px y **Cambiar**; el foco va a Precio (a Nombre en uno nuevo). Contexto: "Ya lo
+  cargaste hoy acá: $X. Al guardar se reemplaza." (azul, `role="status"`; el campo empieza con ese monto), si no "La última
+  vez acá: $Y · dd/mm" o "Último precio $Y · dd/mm en <comercio>"; en una sucursal (`sepaId`), "Precios Claros informa $Z
+  acá" (`getNearbyPrices` con esa sucursal; nada mientras carga o si falla). El monto de `?monto=` gana al de hoy
+- **Guardar** (Enter en Precio, `enterKeyHint="done"`): validación de Cargar precio sin el comercio; `resolvePriceProduct`,
+  la foto como en Cargar precio y `saveVisitPrice(priceAt(…), today?.id)`. Aviso "<producto> $X" (3 s); producto, monto y
+  buscador se limpian y el foco vuelve a **Leer código** (o al buscador). `?ean=&monto=` se aplican una vez y la dirección
+  vuelve a `/cargar-en` (`router.replace`)
+- **Cargados ahora (N)** (`visitPrices`, del último al primero; sin los borrados): imagen de 40 px, nombre (link al
+  detalle), monto y `hh:mm` (`formatTime`). **Editar** (`Pencil`, 44 px): campo en línea, Enter o **Guardar** cambia el
+  monto (`updatePrice`), Escape o **Cancelar** vuelve sin cambios, vacío o 0 no se guarda; el foco vuelve a Editar.
+  **Borrar** (`Trash2`): `deletePrice` enseguida y "Precio de <producto> borrado" con **Deshacer** 5 s
+  (`restoreVisitPrice`, mismo precio en su lugar). Borrar no borra el producto. Vacía: "Todavía no cargaste precios en
+  esta visita."
+- **Terminar:** `endVisit`; con precios va a la página del comercio con el `flash` "Cargaste N precios en <comercio>"; sin
+  precios, a `/upload`. Salir de la pantalla, cerrar la app o recargar no la termina
 
 ### Calculadora de precio unitario (`/calculadora`)
 - Herramienta independiente: no lee ni modifica productos, precios, carrito ni compras
@@ -1588,6 +1653,9 @@ prerrequisitos en [`docs/README.md`](docs/README.md). Ideas sin analizar en [`do
   barra (spec 39)
 - [x] Mis aportes desde Cuenta: comercios, productos y precios propios; página de cada comercio con sus productos;
   editar (también juntar dos) o eliminar un comercio cargado a mano (spec 40)
+- [x] Cargar en un comercio: un producto tras otro (leer, buscar o a mano) con el comercio fijo, último precio acá y el
+  de Precios Claros en la sucursal, reemplazo del precio de hoy y la lista de la visita con editar, borrar y deshacer;
+  la visita sobrevive a una recarga (spec 41)
 - [ ] Supabase: tiempo real (Fase 2)
 
 ---

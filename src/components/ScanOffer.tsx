@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Equal, Tag } from 'lucide-react';
+import { ArrowDown, ArrowUp, Equal, ScanBarcode, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { AddToCartButton, EditLink } from '@/components/CatalogActions';
@@ -33,6 +33,8 @@ export type ScanResult =
 
 /** Comercios abiertos antes de "Ver N más": la respuesta a "¿hay más barato cerca?" sin tocar nada */
 const OPEN_STORES = 3;
+/** "Cargar varios en un comercio" (spec 41): link debajo de "Cargar precio acá" */
+const LOAD_MANY_CLASS = 'min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800';
 
 /** Color e ícono de cada línea de "¿Cuánto sale acá?": la flecha es hacia dónde está el precio de la góndola */
 const TONES: Record<ShelfTone, { className: string; Icon: typeof Equal }> = {
@@ -96,6 +98,8 @@ export default function ScanOffer({ scan, onAdded, onMap }: Props) {
   const shelfAt = hasShelfPrice ? { price: shelfPrice } : undefined;
   // Cargar precio acá (spec 26): la pestaña Cargar precio con el producto y, si se escribió, el precio de la góndola
   const loadPriceHref = `/upload?tab=precio&ean=${scan.ean}${hasShelfPrice ? `&monto=${shelfPrice}` : ''}`;
+  // Cargar en un comercio (spec 41): el producto (y el precio de la góndola) en la carga seguida
+  const loadManyHref = `/cargar-en?ean=${scan.ean}${hasShelfPrice ? `&monto=${shelfPrice}` : ''}`;
 
   function addOwn(product: Product, at?: { store?: StoreRef; price: number }) {
     const price = at ? at.price : initialCartPrice(prices, product.id, summary?.reference);
@@ -213,6 +217,10 @@ export default function ScanOffer({ scan, onAdded, onMap }: Props) {
               <Tag aria-hidden="true" className="size-4" />
               Cargar precio acá
             </Link>
+            <Link href={loadManyHref} className={`${LOAD_MANY_CLASS} flex w-full`}>
+              <ScanBarcode aria-hidden="true" className="size-4" />
+              Cargar varios en un comercio
+            </Link>
           </div>
         )}
       </div>
@@ -313,6 +321,10 @@ export default function ScanOffer({ scan, onAdded, onMap }: Props) {
             className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800">
             <Tag aria-hidden="true" className="size-4" />
             Cargar precio acá
+          </Link>
+          <Link href={loadManyHref} className={`${LOAD_MANY_CLASS} flex w-fit`}>
+            <ScanBarcode aria-hidden="true" className="size-4" />
+            Cargar varios en un comercio
           </Link>
         </div>
       )}

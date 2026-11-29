@@ -88,3 +88,10 @@ export interface CalculatorState {
   magnitude: Magnitude;
   presentations: Presentation[];  // largo entre 2 y 6
 }
+
+/** Visita a un comercio (spec 41): la carga seguida de precios en un comercio; solo en el teléfono, no se sincroniza */
+export interface Visit {
+  store: StoreRef;     // el comercio de la visita, completo (sucursal SEPA o a mano, con coordenadas si tiene)
+  startedAt: string;   // ISO
+  priceIds: string[];  // precios guardados en la visita, del primero al último
+}

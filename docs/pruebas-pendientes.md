@@ -238,6 +238,24 @@ juntar, quitar el punto, eliminar, Atrás después de eliminar y 375 px sin desp
       en B; eliminar uno en A borra sus precios en B y deja sus ítems del carrito en "Sin comercio".
 - [ ] **81.** Con sesión, la confirmación de **Eliminar** suma "También en tus otros dispositivos.".
 
+### Cargar en un comercio (spec 41)
+
+Verificado en la computadora (build local, sin cuenta): elegir el comercio, cargar un propio, uno del catálogo, uno a
+mano y uno con un código que no está, el contexto (último acá, último en otro, Precios Claros en una sucursal), el
+reemplazo del precio de hoy, Editar, Escape, Borrar y Deshacer, recargar, Seguir, Terminar con y sin precios, la
+confirmación de otra visita, Cargar precios acá, Cargar varios acá, Cargar en un comercio, `?ean=&monto=`, editar y
+eliminar el comercio de la visita, la visita vencida y 375 px sin desplazamiento horizontal.
+
+- [ ] **82.** En el celular, en un comercio: **Leer código** abre el lector, un código propio o del catálogo queda
+      elegido con el teclado numérico abierto en Precio y, al guardar, el foco vuelve a **Leer código**. El lector no se
+      abre solo.
+- [ ] **83.** En la oferta del lector de Buscar, **Cargar varios en un comercio** (con y sin monto en "¿Cuánto sale
+      acá?") lleva a `/cargar-en` con el producto y el monto.
+- [ ] **84.** En el iPhone, cargar dos precios, salir a otra app hasta que Safari recargue la página y volver: el
+      comercio y la lista siguen.
+- [ ] **85.** Con cuenta: un precio guardado en la visita llega a la base sin tocar **Terminar** y aparece en otro
+      dispositivo; la visita (comercio y lista) no aparece en el otro. Cerrar sesión borra la visita.
+
 ## Resultados
 
 Pruebas del 25/11/2026 en la computadora (Chrome, build local de `dev` con la base real de Precios Claros, sin

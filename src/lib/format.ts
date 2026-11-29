@@ -71,6 +71,13 @@ export function formatDate(date: Date | string): string {
   return dateFormat.format(new Date(date));
 }
 
+const timeFormat = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** HH:mm (spec 41) */
+export function formatTime(date: Date | string): string {
+  return timeFormat.format(new Date(date));
+}
+
 /** dd/MM */
 export function formatDayMonth(date: Date | string): string {
   return dayMonthFormat.format(new Date(date));

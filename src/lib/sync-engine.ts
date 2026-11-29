@@ -290,6 +290,7 @@ export function forgetAccount(): void {
   lastSync = null;
   setStatus({ state: 'off' });
   clearGroupPrices(); // los precios del grupo son de la cuenta (spec 22)
+  useStore.getState().endVisit(); // la visita puede ser de la cuenta que se va (spec 41)
 }
 
 async function forgetAccountAndSignOut(): Promise<void> {

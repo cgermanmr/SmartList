@@ -2,16 +2,17 @@ import { create } from 'zustand';
 import { toGtin13 } from './gtin';
 import { uniqueId } from './ids';
 import { DEFAULT_RADIUS, RadiusKm, UserLocation } from './location';
-import { Product, Price, CartItem, Purchase, CalculatorState, StoreRef } from './models';
+import { Product, Price, CartItem, Purchase, CalculatorState, StoreRef, Visit } from './models';
 import { applyStoreEdit, purchasesWithStore } from './own-stores';
 import { productFromSepa, withOrigins } from './product-form';
 import type { SepaProduct } from './sepa';
 import type { SharedLoad } from './shared-cart';
 import type { SyncData } from './sync';
+import { loadVisit } from './visit';
 import {
-  PRODUCTS_KEY, PRICES_KEY, CART_KEY, PURCHASES_KEY, CALCULATOR_KEY, LOCATION_KEY,
+  PRODUCTS_KEY, PRICES_KEY, CART_KEY, PURCHASES_KEY, CALCULATOR_KEY, LOCATION_KEY, VISIT_KEY,
   defaultCalculator,
-  loadFromStorage, saveToStorage, loadCalculator, loadLocation,
+  loadFromStorage, saveToStorage, loadCalculator, loadLocation, removeFromStorage,
 } from './storage';
 
 // Estado único de la app. Las acciones son el punto donde se van a enchufar las llamadas al backend.
@@ -29,6 +30,8 @@ export interface AppState {
   radiusKm: RadiusKm;
   /** Aviso para mostrar en la próxima página (spec 33); no se guarda */
   flash: string | null;
+  /** Visita en curso a un comercio (spec 41): se guarda en el teléfono y no se sincroniza */
+  visit: Visit | null;
 
   hydrate: () => void;
   addProduct: (product: Product) => void;
@@ -60,6 +63,19 @@ export interface AppState {
   favoriteSepa: (sepa: SepaProduct) => Product;
   addPrice: (price: Price) => void;
   updatePrice: (priceId: string, newAmount: number) => void;
+  /** Borra un precio y lo saca de la visita (spec 41) */
+  deletePrice: (priceId: string) => void;
+  /** Empieza una visita en ese comercio; en el mismo comercio (storeKey) sigue la que está (spec 41) */
+  startVisit: (store: StoreRef) => void;
+  /** Termina la visita; los precios guardados quedan */
+  endVisit: () => void;
+  /**
+   * Guarda el precio o, con replaceId, cambia el monto y la fecha de ese precio, y suma su id al final de la visita
+   * (sin repetir), en un solo cambio (spec 41)
+   */
+  saveVisitPrice: (price: Price, replaceId?: string) => void;
+  /** Vuelve a poner un precio borrado (Deshacer): el mismo precio y su id en esa posición de la visita */
+  restoreVisitPrice: (price: Price, index: number) => void;
   /** Un producto, un comercio: si ya está suma 1; si el ítem nuevo trae comercio, pasa a ese comercio y precio */
   addToCart: (item: CartItem) => void;
   /**
@@ -100,7 +116,10 @@ export interface AppState {
   setLocation: (location: UserLocation | null) => void;
   setRadius: (radiusKm: RadiusKm) => void;
   setFlash: (text: string | null) => void;
-  /** Vacía los datos del usuario (cerrar sesión, spec 21): productos, precios, carrito, compras y calculadora; la ubicación queda */
+  /**
+   * Vacía los datos del usuario (cerrar sesión, spec 21): productos, precios, carrito, compras, calculadora y la visita
+   * (spec 41); la ubicación queda
+   */
   resetUserData: () => void;
 }
 
@@ -114,6 +133,7 @@ export const useStore = create<AppState>()((set, get) => ({
   location: null,
   radiusKm: DEFAULT_RADIUS,
   flash: null,
+  visit: null,
 
   hydrate: () => {
     if (get().hydrated) return;
@@ -126,6 +146,7 @@ export const useStore = create<AppState>()((set, get) => ({
       purchases:  loadFromStorage(PURCHASES_KEY, []),
       calculator: loadCalculator(),
       ...loadLocation(),
+      visit:      loadVisit(Date.now()),
     });
     // Spec 36: los productos guardados sin origen lo reciben en un cambio aparte, que se guarda y, con cuenta, sube
     const products = get().products;
@@ -159,8 +180,12 @@ export const useStore = create<AppState>()((set, get) => ({
     delete edited.chain;
     const s = get();
     const next = applyStoreEdit(s, editable, edited);
-    if (next.prices === s.prices && next.cart === s.cart && next.purchases === s.purchases) return;
-    set(next);
+    // La visita en ese comercio pasa al comercio editado (spec 41)
+    const visit = s.visit && editable.includes(storeKey(s.visit.store)) && !sameStore(s.visit.store, edited)
+      ? { ...s.visit, store: edited }
+      : s.visit;
+    if (next.prices === s.prices && next.cart === s.cart && next.purchases === s.purchases && visit === s.visit) return;
+    set({ ...next, visit });
   },
 
   deleteStore: key => {
@@ -177,7 +202,9 @@ export const useStore = create<AppState>()((set, get) => ({
         return loose;
       })
       : s.cart;
-    if (prices !== s.prices || cart !== s.cart) set({ prices, cart });
+    // La visita en ese comercio termina (spec 41)
+    const visit = s.visit && storeKey(s.visit.store) === key ? null : s.visit;
+    if (prices !== s.prices || cart !== s.cart || visit !== s.visit) set({ prices, cart, visit });
     return true;
   },
 
@@ -218,6 +245,49 @@ export const useStore = create<AppState>()((set, get) => ({
   updatePrice: (priceId, newAmount) => set(s => ({
     prices: s.prices.map(p => p.id === priceId ? { ...p, amount: newAmount } : p),
   })),
+
+  deletePrice: priceId => {
+    const s = get();
+    if (!s.prices.some(p => p.id === priceId)) return;
+    const visit = s.visit?.priceIds.includes(priceId)
+      ? { ...s.visit, priceIds: s.visit.priceIds.filter(id => id !== priceId) }
+      : s.visit;
+    set({ prices: s.prices.filter(p => p.id !== priceId), visit });
+  },
+
+  // ── Visita a un comercio (spec 41) ────────────────────────
+  startVisit: store => {
+    const current = get().visit;
+    if (current && storeKey(current.store) === storeKey(store)) return;
+    set({ visit: { store, startedAt: new Date().toISOString(), priceIds: [] } });
+  },
+
+  endVisit: () => {
+    if (get().visit) set({ visit: null });
+  },
+
+  saveVisitPrice: (price, replaceId) => set(s => {
+    const replaced = replaceId ? s.prices.find(p => p.id === replaceId) : undefined;
+    const prices = replaced
+      ? s.prices.map(p => p === replaced ? { ...p, amount: price.amount, date: price.date } : p)
+      : [...s.prices, price];
+    const id = replaced ? replaced.id : price.id;
+    const visit = s.visit && !s.visit.priceIds.includes(id)
+      ? { ...s.visit, priceIds: [...s.visit.priceIds, id] }
+      : s.visit;
+    return { prices, visit };
+  }),
+
+  restoreVisitPrice: (price, index) => set(s => {
+    const prices = s.prices.some(p => p.id === price.id) ? s.prices : [...s.prices, price];
+    let visit = s.visit;
+    if (visit && !visit.priceIds.includes(price.id)) {
+      const priceIds = [...visit.priceIds];
+      priceIds.splice(Math.max(0, Math.min(index, priceIds.length)), 0, price.id);
+      visit = { ...visit, priceIds };
+    }
+    return { prices, visit };
+  }),
 
   // ── Carrito ───────────────────────────────────────────────
   addToCart: item => set(s => {
@@ -347,7 +417,9 @@ export const useStore = create<AppState>()((set, get) => ({
 
   setFlash: text => set({ flash: text }),
 
-  resetUserData: () => set({ products: [], prices: [], cart: [], purchases: [], calculator: defaultCalculator() }),
+  resetUserData: () => set({
+    products: [], prices: [], cart: [], purchases: [], calculator: defaultCalculator(), visit: null,
+  }),
 }));
 
 function withQuantity(item: CartItem, quantity: number): CartItem {
@@ -392,6 +464,11 @@ useStore.subscribe((state, prev) => {
   if (state.calculator !== prev.calculator) saveToStorage(CALCULATOR_KEY, state.calculator);
   if (state.location !== prev.location || state.radiusKm !== prev.radiusKm) {
     saveToStorage(LOCATION_KEY, { location: state.location, radiusKm: state.radiusKm });
+  }
+  // La visita no pasa por onUserDataChange: no se sincroniza (spec 41)
+  if (state.visit !== prev.visit) {
+    if (state.visit) saveToStorage(VISIT_KEY, state.visit);
+    else removeFromStorage(VISIT_KEY);
   }
 });
 
