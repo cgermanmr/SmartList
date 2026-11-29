@@ -7,8 +7,8 @@ import { LatLng } from '@/lib/geo';
 import { StoreRef } from '@/lib/models';
 import { useStore } from '@/lib/store';
 import {
-  applyReverse, chooseSuggestion, draftStore, emptyDraft, mapCenter, markPoint, PointSource, removePoint, typeAddress,
-  typeBarrio,
+  applyReverse, chooseSuggestion, draftFromStore, draftStore, emptyDraft, mapCenter, markPoint, PointSource, removePoint,
+  typeAddress, typeBarrio,
 } from '@/lib/store-draft';
 import AddressField from './AddressField';
 import PointMapDialog from './PointMapDialog';
@@ -25,6 +25,8 @@ interface Props {
   title: string;
   /** Con la lectura del GPS ("Otro comercio acá"), el comercio empieza con ese punto */
   gps?: LatLng;
+  /** Para editar un comercio (spec 40): completa nombre, dirección, barrio y punto ("marcado en el mapa") */
+  initial?: StoreRef;
   submitLabel: string;
   onSave: (store: StoreRef) => void;
   onCancel?: () => void;
@@ -32,14 +34,14 @@ interface Props {
 }
 
 /**
- * "Otro comercio" de Cargar precio y del carrito: nombre (obligatorio), dirección con sugerencias, barrio y punto en el
+ * "Otro comercio" de Cargar precio y del carrito, y "Editar comercio" de Mis aportes (con `initial`): nombre (obligatorio), dirección con sugerencias, barrio y punto en el
  * mapa (spec 35). No es un <form>: en Cargar precio está adentro del formulario, así que Enter en un campo usa este
  * comercio en vez de guardar el precio
  */
-export default function OtherStoreForm({ title, gps, submitLabel, onSave, onCancel, className = '' }: Props) {
+export default function OtherStoreForm({ title, gps, initial, submitLabel, onSave, onCancel, className = '' }: Props) {
   const id = useId();
   const location = useStore(s => s.location);
-  const [draft, setDraft] = useState(() => emptyDraft(gps));
+  const [draft, setDraft] = useState(() => (initial ? draftFromStore(initial) : emptyDraft(gps)));
   const [error, setError] = useState('');
   const [mapOpen, setMapOpen] = useState(false);
   const [reverse, setReverse] = useState<'idle' | 'loading' | 'failed'>('idle');

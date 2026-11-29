@@ -30,7 +30,7 @@ necesita backend.
 | 05 | [Pedidos a comercios](features/05-pedidos-a-comercios.md) | 3–4 | Idea | 03, 04 |
 | 06 | [Precios de referencia (SEPA)](features/06-precios-sepa.md) | 1–2 | Hecho (specs 08–12) | Supabase (solo lectura), ETL diario |
 | 07 | [Precios cercanos y extensiones del SEPA](features/07-precios-cercanos-sepa.md) | 1–2 | Hecho (specs 13 y 15–18) | 06, geolocalización; historial: Fase 2 |
-| 08 | [Consulta de precios y aportes de los usuarios](features/08-consulta-y-aportes.md) | 1–2 | Hecho (specs 22–27; la 28, postergada) | 07; fotos: cuenta (spec 21) y Storage |
+| 08 | [Consulta de precios y aportes de los usuarios](features/08-consulta-y-aportes.md) | 1–2 | Hecho (specs 22–27 y 40; la 28, postergada). Siguen las specs 41 y 42 | 07; fotos: cuenta (spec 21) y Storage |
 
 **Estados posibles:** Idea · Analizado · En curso · Parcial · Hecho.
 
@@ -40,7 +40,7 @@ Piezas que no son features en sí, pero que varios features necesitan. Conviene 
 
 | Prerrequisito | Lo necesitan | Notas |
 |---|---|---|
-| **Catálogo de comercios** (`Store`) | 02, 04, 05 | Hoy `barrio` y `store` son texto libre en cada `Price`; "Coto" y "coto" son comercios distintos |
+| **Catálogo de comercios** (`Store`) | 02, 04, 05 | Hoy el comercio va copiado en cada precio, ítem del carrito y compra, y se identifica con `storeKey` (sin mayúsculas ni espacios de más: "Coto" y " coto" son el mismo; "Coto" sin barrio y en Caballito, dos). Desde la [spec 40](../specs/40-mis-aportes-y-editar-comercios.md) se edita o se junta reescribiendo todos esos registros |
 | **Presentación del producto** (tamaño + unidad) | 01, 02, 06 | Resuelto en la [spec 10](../specs/10-productos-con-codigo-de-barras.md): `size` + `sizeUnit` opcionales en `Product`, cargados a mano o desde el catálogo SEPA. Falta usarlos para comparar $/kg o $/l |
 | **Backend + autenticación** | 03, 04, 05 | Fase 2 del [roadmap](roadmap.md): Supabase |
 | **Service worker** | 03 (offline), 04 (push) | Hoy la PWA solo tiene `manifest.json` |

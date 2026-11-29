@@ -3,6 +3,7 @@ import { toGtin13 } from './gtin';
 import { uniqueId } from './ids';
 import { DEFAULT_RADIUS, RadiusKm, UserLocation } from './location';
 import { Product, Price, CartItem, Purchase, CalculatorState, StoreRef } from './models';
+import { applyStoreEdit, purchasesWithStore } from './own-stores';
 import { productFromSepa, withOrigins } from './product-form';
 import type { SepaProduct } from './sepa';
 import type { SharedLoad } from './shared-cart';
@@ -38,6 +39,16 @@ export interface AppState {
    * no hace nada y devuelve false. La foto la borra quien lo llama
    */
   deleteProduct: (id: string) => boolean;
+  /**
+   * Reescribe el comercio de esas claves (storeKey) en precios, carrito y compras, en un solo cambio (spec 40). El
+   * editado nunca lleva sepaId ni chain, y una sucursal del SEPA no se edita. Sin cambios no hace nada
+   */
+  editStore: (keys: string[], store: StoreRef) => void;
+  /**
+   * Borra los precios del comercio y saca del comercio sus ítems del carrito (precio y cantidad no cambian), en un solo
+   * cambio (spec 40). Los productos quedan. Con alguna compra o con sepaId no hace nada y devuelve false
+   */
+  deleteStore: (key: string) => boolean;
   /** Marca (favoriteAt = ahora) o desmarca (sin el campo) un producto propio (spec 37) */
   toggleFavorite: (id: string) => void;
   /** Vuelve a marcar el producto con esa fecha (Deshacer, spec 39); no hace nada si el producto no existe */
@@ -137,6 +148,36 @@ export const useStore = create<AppState>()((set, get) => ({
     const without = <T extends { productId: string }>(list: T[]): T[] =>
       list.some(i => i.productId === id) ? list.filter(i => i.productId !== id) : list;
     set({ products: s.products.filter(p => p.id !== id), prices: without(s.prices), cart: without(s.cart) });
+    return true;
+  },
+
+  editStore: (keys, store) => {
+    const editable = keys.filter(key => key !== '' && !key.startsWith('sepa:'));
+    if (editable.length === 0) return;
+    const edited: StoreRef = { ...store };
+    delete edited.sepaId;
+    delete edited.chain;
+    const s = get();
+    const next = applyStoreEdit(s, editable, edited);
+    if (next.prices === s.prices && next.cart === s.cart && next.purchases === s.purchases) return;
+    set(next);
+  },
+
+  deleteStore: key => {
+    const s = get();
+    if (!key || key.startsWith('sepa:') || purchasesWithStore(s.purchases, key) > 0) return false;
+    const prices = s.prices.some(p => storeKey(priceStoreRef(p)) === key)
+      ? s.prices.filter(p => storeKey(priceStoreRef(p)) !== key)
+      : s.prices;
+    const cart = s.cart.some(i => storeKey(i.store) === key)
+      ? s.cart.map(i => {
+        if (storeKey(i.store) !== key) return i;
+        const loose = { ...i };
+        delete loose.store;
+        return loose;
+      })
+      : s.cart;
+    if (prices !== s.prices || cart !== s.cart) set({ prices, cart });
     return true;
   },
 
@@ -376,7 +417,7 @@ export function filterProducts(products: Product[], query: string): Product[] {
 }
 
 /** Minúsculas y sin acentos ni diéresis (la ñ queda como n), para comparar textos escritos de distintas formas */
-function foldText(text: string): string {
+export function foldText(text: string): string {
   return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
 

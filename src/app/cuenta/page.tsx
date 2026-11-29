@@ -1,6 +1,6 @@
 'use client';
 
-import { BadgeCheck, ChevronRight, CloudOff, LoaderCircle, RefreshCw, TriangleAlert, Users } from 'lucide-react';
+import { BadgeCheck, ChevronRight, ClipboardList, CloudOff, LoaderCircle, RefreshCw, TriangleAlert, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -10,6 +10,8 @@ import { useNow } from '@/components/useNow';
 import { usePendingValidations } from '@/components/usePendingValidations';
 import { AccountUser, deleteAccountData, verifyEmailCode } from '@/lib/auth';
 import { formatTimeAgo } from '@/lib/format';
+import { ownPriceRows, ownStores } from '@/lib/own-stores';
+import { useStore } from '@/lib/store';
 import { pendingCount, signOutEverywhere, SyncStatus, syncNow, useSyncStatus } from '@/lib/sync-engine';
 import SignInForm from './SignInForm';
 
@@ -25,7 +27,10 @@ export default function AccountPage() {
       <h1 className="mb-4 text-2xl font-bold">Cuenta</h1>
 
       {auth.status === 'off' && (
-        <p className="card p-5 text-gray-600">La cuenta no está disponible en este momento. Tus datos quedan en este teléfono.</p>
+        <>
+          <p className="card p-5 text-gray-600">La cuenta no está disponible en este momento. Tus datos quedan en este teléfono.</p>
+          <ContributionsSection />
+        </>
       )}
       {auth.status === 'loading' && <p role="status" className="py-12 text-center text-gray-500">Cargando…</p>}
       {auth.status === 'out' && (
@@ -37,6 +42,7 @@ export default function AccountPage() {
             </p>
           )}
           <SignInForm onCodeEntered={verifyEmailCode} />
+          <ContributionsSection />
         </>
       )}
       {auth.status === 'in' && <SignedIn user={auth.user} status={status} />}
@@ -106,6 +112,7 @@ function SignedIn({ user, status }: { user: AccountUser; status: SyncStatus }) {
       </div>
 
       <GroupSection userId={user.id} />
+      <ContributionsSection />
 
       <div className="mt-8 border-t border-gray-200 pt-5">
         <p className="text-sm text-gray-600">Borra tu cuenta y todos tus datos guardados, en todos tus dispositivos.</p>
@@ -191,6 +198,38 @@ function GroupSection({ userId }: { userId: string }) {
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
         </Link>
       )}
+    </section>
+  );
+}
+
+// ── Mis aportes (spec 40) ────────────────────────────────────
+
+/** Los datos del teléfono: se ve con sesión y sin ella */
+function ContributionsSection() {
+  const products = useStore(s => s.products);
+  const prices = useStore(s => s.prices);
+  const cart = useStore(s => s.cart);
+  const purchases = useStore(s => s.purchases);
+  const now = useNow().getTime();
+  const stores = ownStores(prices, cart, purchases, now).length;
+  const priceCount = ownPriceRows(prices, products).length;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  return (
+    <section aria-labelledby="account-contributions" className="mt-4">
+      <h2 id="account-contributions" className="sr-only">Mis aportes</h2>
+      <Link href="/mis-aportes" className="card list-row rounded-2xl p-4">
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-700">
+          <ClipboardList className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Mis aportes</span>
+          <span className="block text-sm text-gray-600">
+            {plural(stores, 'comercio', 'comercios')} · {plural(products.length, 'producto', 'productos')} · {plural(priceCount, 'precio', 'precios')}
+          </span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
+      </Link>
     </section>
   );
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AddressSuggestion } from './address';
 import {
-  addressSearch, applyReverse, chooseSuggestion, draftOrigin, draftStore, emptyDraft, mapCenter, markPoint, removePoint,
+  addressSearch, applyReverse, chooseSuggestion, draftFromStore, draftOrigin, draftStore, emptyDraft, mapCenter, markPoint,
+  removePoint,
   typeAddress, typeBarrio, typedNumber,
 } from './store-draft';
 
@@ -193,5 +194,27 @@ describe('draftStore', () => {
   it('sin número queda la calle, y sin punto no lleva coordenadas', () => {
     const draft = { ...chooseSuggestion(emptyDraft(), CASEROS), name: 'Luna' };
     expect(draftStore(draft)).toEqual({ name: 'Luna', address: 'Av. Caseros' });
+  });
+});
+
+// ── Editar un comercio (spec 40) ─────────────────────────────
+
+describe('draftFromStore', () => {
+  it('completa nombre, dirección, barrio y el punto como marcado en el mapa', () => {
+    const draft = draftFromStore({ name: 'Coto', address: 'Av. Rivadavia 5000', barrio: 'Caballito', lat: -34.6, lng: -58.43 });
+    expect(draft).toEqual({
+      name: 'Coto', address: 'Av. Rivadavia 5000', addressTyped: false, barrio: 'Caballito', barrioAuto: false,
+      point: { lat: -34.6, lng: -58.43, source: 'marked' }, gps: null, street: null,
+    });
+    expect(addressSearch(draft)).toBeNull();
+  });
+
+  it('sin dirección, barrio ni punto, campos vacíos', () => {
+    expect(draftFromStore({ name: 'Kiosco' })).toEqual({ ...emptyDraft(), name: 'Kiosco' });
+  });
+
+  it('guardar sin tocar nada devuelve el mismo comercio', () => {
+    const store = { name: 'Coto', address: 'Av. Rivadavia 5000', barrio: 'Caballito', lat: -34.6, lng: -58.43 };
+    expect(draftStore(draftFromStore(store))).toEqual(store);
   });
 });

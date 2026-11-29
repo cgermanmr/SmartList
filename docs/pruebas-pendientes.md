@@ -225,6 +225,19 @@ Con una cuenta de prueba en dos dispositivos (A: la computadora, B: el celular).
 - [ ] **77.** En el celular con red lenta: con un favorito con código, sin precio propio y fuera del carrito, **Agregar
       todos al carrito** dice **Buscando precios…** y está deshabilitado hasta que llega la referencia.
 
+### Mis aportes (spec 40)
+
+Verificado en la computadora (build local, sin cuenta): las pestañas, el filtro, la página del comercio, editar,
+juntar, quitar el punto, eliminar, Atrás después de eliminar y 375 px sin desplazamiento horizontal.
+
+- [ ] **78.** En el celular, `/mis-aportes`, la página de un comercio y el modal **Editar comercio** a pantalla completa,
+      sin desplazamiento horizontal.
+- [ ] **79.** Con una cuenta de prueba en un grupo y **Compartir mis precios** prendido, **Editar** muestra "Los votos de
+      tu grupo sobre los precios de este comercio dejan de contar."; con el interruptor apagado o sin grupo, no.
+- [ ] **80.** Con la misma cuenta en dos dispositivos: renombrar un comercio en A cambia sus precios, carrito y compras
+      en B; eliminar uno en A borra sus precios en B y deja sus ítems del carrito en "Sin comercio".
+- [ ] **81.** Con sesión, la confirmación de **Eliminar** suma "También en tus otros dispositivos.".
+
 ## Resultados
 
 Pruebas del 25/11/2026 en la computadora (Chrome, build local de `dev` con la base real de Precios Claros, sin

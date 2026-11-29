@@ -1134,3 +1134,110 @@ describe('favoriteSepa', () => {
   });
 });
 
+
+describe('editStore', () => {
+  const COTTO: StoreRef = { name: 'Cotto', barrio: 'Caballito', lat: -34.6, lng: -58.43 };
+  const EDITED: StoreRef = { name: 'Coto', barrio: 'Caballito' };
+  const price = (id: string, store: StoreRef): Price =>
+    ({ id, productId: 'a', amount: 100, date: new Date('2026-11-10T10:00:00.000Z'), barrio: store.barrio ?? NO_BARRIO, store: store.name, storeRef: store });
+
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({
+      products: [{ id: 'a', name: 'Leche' }],
+      prices: [price('p1', COTTO), price('p2', { name: 'Luna' })],
+      cart: [item('a', 10, 2, COTTO)],
+      purchases: [{ id: 'c1', date: '2026-11-01T10:00:00.000Z', items: [item('a', 10, 2, COTTO)], total: 20, store: 'Cotto', barrio: 'Caballito' }],
+    });
+  });
+
+  it('reescribe precios, carrito y compras en un solo cambio del store', () => {
+    const listener = vi.fn();
+    const stop = useStore.subscribe(listener);
+    useStore.getState().editStore(['cotto|caballito'], EDITED);
+    stop();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const s = useStore.getState();
+    expect(s.prices[0]).toMatchObject({ storeRef: EDITED, store: 'Coto', amount: 100 });
+    expect(s.prices[1].store).toBe('Luna');
+    expect(s.cart[0]).toMatchObject({ store: EDITED, price: 10, quantity: 2, subtotal: 20 });
+    expect(s.purchases[0]).toMatchObject({ store: 'Coto', total: 20, items: [{ store: EDITED, price: 10 }] });
+    expect(saved<Price[]>(PRICES_KEY)[0].store).toBe('Coto');
+  });
+
+  it('el comercio editado nunca lleva sepaId ni chain', () => {
+    useStore.getState().editStore(['cotto|caballito'], { ...EDITED, sepaId: '1-1-1', chain: 'Coto' });
+    expect(useStore.getState().prices[0].storeRef).toEqual(EDITED);
+  });
+
+  it('sin cambios no toca el store', () => {
+    useStore.getState().editStore(['cotto|caballito'], EDITED);
+    const before = useStore.getState();
+    const listener = vi.fn();
+    const stop = useStore.subscribe(listener);
+    useStore.getState().editStore(['coto|caballito'], { ...EDITED });
+    stop();
+    expect(listener).not.toHaveBeenCalled();
+    expect(useStore.getState()).toBe(before);
+  });
+
+  it('no edita una sucursal del SEPA', () => {
+    const SEPA: StoreRef = { name: 'Carrefour', sepaId: '10-1-1' };
+    useStore.setState({ prices: [price('p3', SEPA)] });
+    const before = useStore.getState();
+    useStore.getState().editStore(['sepa:10-1-1'], EDITED);
+    expect(useStore.getState()).toBe(before);
+  });
+});
+
+describe('deleteStore', () => {
+  const LUNA: StoreRef = { name: 'Luna', barrio: 'Almagro', lat: -34.6, lng: -58.4 };
+  const price = (id: string, store?: StoreRef): Price => ({
+    id, productId: 'a', amount: 100, date: new Date('2026-11-10T10:00:00.000Z'), barrio: store?.barrio ?? NO_BARRIO,
+    ...(store && { store: store.name, storeRef: store }),
+  });
+
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({
+      products: [{ id: 'a', name: 'Leche' }, { id: 'b', name: 'Pan' }],
+      prices: [price('p1', LUNA), price('p2', { name: 'Coto' }), price('p3', LUNA), price('p4')],
+      cart: [item('a', 10, 3, LUNA), item('b', 20)],
+      purchases: [],
+    });
+  });
+
+  it('borra sus precios y deja sin comercio sus ítems del carrito, en un solo cambio', () => {
+    const before = useStore.getState();
+    const listener = vi.fn();
+    const stop = useStore.subscribe(listener);
+    expect(before.deleteStore('luna|almagro')).toBe(true);
+    stop();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const s = useStore.getState();
+    expect(s.prices.map(p => p.id)).toEqual(['p2', 'p4']);
+    expect(s.cart[0]).toEqual({ id: 'item-a', productId: 'a', productName: 'Producto a', price: 10, quantity: 3, subtotal: 30 });
+    expect(s.cart[0]).not.toHaveProperty('store');
+    expect(s.cart[1]).toBe(before.cart[1]);
+    expect(s.products).toBe(before.products);
+    expect(saved<CartItem[]>(CART_KEY)[0]).not.toHaveProperty('store');
+  });
+
+  it('con alguna compra no cambia nada y devuelve false', () => {
+    useStore.setState({ purchases: [{ id: 'c1', date: '2026-11-01T10:00:00.000Z', items: [item('b', 20)], total: 20, store: 'Luna', barrio: 'Almagro' }] });
+    const before = useStore.getState();
+    expect(before.deleteStore('luna|almagro')).toBe(false);
+    expect(useStore.getState()).toBe(before);
+  });
+
+  it('una sucursal del SEPA no se elimina', () => {
+    useStore.setState({ prices: [price('p5', { name: 'Carrefour', sepaId: '1-1-1' })] });
+    const before = useStore.getState();
+    expect(before.deleteStore('sepa:1-1-1')).toBe(false);
+    expect(useStore.getState()).toBe(before);
+  });
+
+  it('sin clave devuelve false', () => {
+    expect(useStore.getState().deleteStore('')).toBe(false);
+  });
+});

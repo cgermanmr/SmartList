@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatDateTime, formatIsoDate, formatTimeAgo, formatMoney, formatMonth, formatNumber, formatPct, formatPctChange, formatSize, initialOf,
+  formatDate, formatDateTime, formatIsoDate, formatTimeAgo, formatMoney, formatMonth, formatNumber, formatPct, formatPctChange, formatSize, initialOf,
   monthName, shortMonth,
 } from './format';
 
@@ -69,5 +69,12 @@ describe('formatTimeAgo', () => {
 
   it('con más de un día, la fecha y la hora', () => {
     expect(formatTimeAgo('2026-11-15T10:00:00.000Z', now)).toBe(`el ${formatDateTime('2026-11-15T10:00:00.000Z')}`);
+  });
+});
+
+describe('formatDate', () => {
+  it('dd/MM/yyyy en hora local, también desde un string ISO', () => {
+    expect(formatDate(new Date(2026, 10, 5, 22, 30))).toBe('05/11/2026');
+    expect(formatDate(new Date(2026, 0, 31, 9).toISOString())).toBe('31/01/2026');
   });
 });

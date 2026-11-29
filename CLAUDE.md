@@ -120,12 +120,17 @@ src/
 │   ├── gastos/page.tsx         # Panel de gasto mensual: selector de mes, resumen, gráfico y desgloses
 │   ├── calculadora/page.tsx    # Calculadora de precio unitario
 │   ├── favoritos/page.tsx      # Favoritos (spec 39): filtro, ProductCard de cada favorito y Deshacer al desmarcar
-│   ├── cuenta/                 # page.tsx (sesión, estado de la sincronización, sección Grupo y Por validar (N), cerrar sesión, borrar
-│   │                           #   la cuenta) + SignInForm.tsx (Google o mail → código de 6 dígitos; redirectTo, title)
+│   ├── cuenta/                 # page.tsx (sesión, estado de la sincronización, sección Grupo y Por validar (N), fila Mis
+│   │                           #   aportes, cerrar sesión, borrar la cuenta) + SignInForm.tsx (Google o mail → código de 6 dígitos; redirectTo, title)
 │   ├── grupo/                  # page.tsx (estados: sin Supabase, sin sesión, cargando, error) + CreateGroup.tsx
 │   │                           #   (sin grupo) + GroupView.tsx (nombre, Por validar (N), invitar, integrantes, apodo,
 │   │                           #   Compartir mis precios, salir); unirse/: page.tsx (Suspense) + JoinGroup.tsx
 │   │                           #   (useSearchParams); validar/page.tsx: Por validar (spec 23)
+│   ├── mis-aportes/            # Mis aportes (spec 40): page.tsx (pestañas con contador, aviso de flash) + StoresTab.tsx,
+│   │                           #   ProductsTab.tsx, PricesTab.tsx y ui.tsx (BackLink, FilterField, OriginPill, EmptyList,
+│   │                           #   ShowMore, useNotice, BottomNotice); comercio/: page.tsx (Suspense) + StorePage.tsx
+│   │                           #   (useSearchParams: ?k=<storeKey>; encabezado, Editar, Mapa, Eliminar, productos
+│   │                           #   desplegables) + EditStoreDialog.tsx (OtherStoreForm con initial, juntar, aviso del grupo)
 │   ├── privacidad/page.tsx     # Qué se guarda, dónde y cómo borrarlo (Server Component)
 │   └── not-found.tsx           # Redirige a /
 ├── assets/                     # Rubik-SemiBold.ttf (OFL, Rubik-OFL.txt) para opengraph-image: el build no la descarga
@@ -175,7 +180,8 @@ src/
 │   ├── PriceStorePicker.tsx    # Bloque "Comercio" de Cargar precio: GPS (sucursales a menos de 200 m), comercios
 │   │                           #   usados, "Otro comercio" / "Otro comercio acá"; elegido con "Cambiar"
 │   ├── OtherStoreForm.tsx      # Formulario "Otro comercio" de Cargar precio y del carrito (spec 35): nombre, dirección,
-│   │                           #   barrio y la fila del punto (Marcar en el mapa, Quitar, Completar la dirección)
+│   │                           #   barrio y la fila del punto (Marcar en el mapa, Quitar, Completar la dirección); con
+│   │                           #   `initial`, "Editar comercio" de Mis aportes (spec 40)
 │   ├── AddressField.tsx        # Campo Dirección con sugerencias de Georef (combobox en el flujo, no flotante)
 │   ├── useAddressSearch.ts     # Hook: sugerencias para lo escrito, con espera de 400 ms
 │   ├── PointMapDialog.tsx      # Modal "Marcar el comercio": pin fijo en el centro y el mapa se mueve
@@ -230,7 +236,7 @@ src/
     │                           #   Dudosos del grupo) o la referencia, y contra el último precio propio; centsDiff
     ├── basket.ts               # ¿Dónde conviene el carrito?: basketLines, compareNearby, compareChains, savingsLine,
     │                           #   withoutEanLabel (spec 25)
-    ├── format.ts               # formatMoney, formatNumber, formatPctChange, formatDateTime, initialOf, ... (es-AR);
+    ├── format.ts               # formatMoney, formatNumber, formatPctChange, formatDate, formatDateTime, initialOf, ... (es-AR);
     │                           #   meses con nombres propios: formatMonth, monthName, shortMonth
     ├── payment-methods.ts      # PAYMENT_METHODS (sin íconos), NO_PAYMENT y paymentLabel (id o label → label)
     ├── spending.ts             # Gasto mensual desde Purchase: monthKey, availableMonths, monthSummary,
@@ -240,7 +246,8 @@ src/
     ├── address.ts              # Direcciones (spec 35): parseAddressQuery, formatStreet, parseGeoref, searchAddresses
     │                           #   (Georef, caché de sesión) y reverseAddress (Nominatim)
     ├── store-draft.ts          # Estado del formulario "Otro comercio" (spec 35): emptyDraft, typeAddress,
-    │                           #   chooseSuggestion, markPoint, removePoint, applyReverse, mapCenter, draftStore
+    │                           #   chooseSuggestion, markPoint, removePoint, applyReverse, mapCenter, draftStore;
+    │                           #   draftFromStore (editar un comercio, spec 40)
     ├── route.ts                # Ruta del mapa: getRoute (OSRM, caché y 8 s de límite), parseOsrmRoute, googleMapsUrl,
     │                           #   formatDuration, mapStops (paradas a partir de comercios con coordenadas)
     ├── location.ts             # UserLocation, RADIUS_OPTIONS, parseLocationState, gpsLocation, requestPosition
@@ -267,6 +274,9 @@ src/
     ├── product-delete.ts       # Eliminar producto (spec 33): deleteBlockedReason y deleteMessage
     ├── favorites.ts            # Favoritos (spec 37): isFavorite y splitFavorites (los favoritos del más reciente al
     │                           #   más viejo y el resto en su orden)
+    ├── own-stores.ts           # Mis aportes (spec 40): ownStores, filterStores, storeCounts, storePageUrl, storeProducts,
+    │                           #   mergeTarget, applyStoreEdit, storeDeleteBlockedReason, storeDeleteMessage,
+    │                           #   purchasesWithStore, ownPriceRows y filterPriceRows
     ├── shared-cart.ts          # Compartir el carrito (spec 31): sharedFromItems, shareMessage, encodeSharedCart /
     │                           #   decodeSharedCart, findSharedPayload, sharedCartUrl, resolveSharedCart
     ├── privacy.ts              # PRIVACY_CONTACT: El Changuito · elchanguito.app@gmail.com
@@ -342,6 +352,17 @@ src/
   vuelta un producto que otro dispositivo eliminó y este tenía, si lo usa un precio (los de ejemplo no cuentan), el
   carrito o una compra: como estaba, sin la foto. Se encola con `restoreTime`, siempre posterior al borrado aunque el
   reloj atrase: con una fecha anterior la base conservaría el borrado y se restauraría en cada vuelta
+- **Mis aportes y editar comercios** ([SPEC 40](specs/40-mis-aportes-y-editar-comercios.md)) — no hay un catálogo de
+  comercios: `ownStores` los junta por `storeKey` desde los precios (`priceStoreRef`), el carrito y las compras (el
+  `store` de los ítems o, en una compra de antes, `store` + `barrio`). Muestra los datos del uso más reciente (el
+  carrito cuenta como ahora), con la dirección y el punto del uso más reciente que los tenga. `editStore(keys, store)`
+  reescribe en **un solo `set`** (`applyStoreEdit`) cada precio (`storeRef`, `store`, `barrio` o `NO_BARRIO`), ítem del
+  carrito y compra (`store` y `barrio` de la compra y el `store` de sus ítems) de esas claves; lo editado reemplaza todo,
+  nunca lleva `sepaId` ni `chain`, no edita claves `sepa:` y lo que no cambia conserva su referencia. Con el `storeKey`
+  de otro comercio propio, `mergeTarget` lo encuentra y se juntan las dos claves. `deleteStore(key)` borra sus precios y
+  saca el comercio de sus ítems del carrito, salvo con alguna compra (`purchasesWithStore`) o `sepaId`: entonces
+  devuelve `false` sin cambiar nada. La página del comercio vive en `?k=<storeKey>` (`storePageUrl`); después de editar
+  con otra clave, `router.replace` a la nueva; después de eliminar, `router.replace('/mis-aportes')` con `flash`
 - **Origen del producto** ([SPEC 36](specs/36-vinculo-solo-en-productos-a-mano.md)) — `Product.origin` se escribe al
   crearlo: `'sepa'` desde `productFromSepa` (Buscar, el lector, Cargar precio con un resultado del catálogo, un carrito
   compartido con el EAN en el catálogo) y en Agregar producto si el EAN guardado es el del último producto del catálogo
@@ -521,7 +542,7 @@ src/
 - **IDs** — `newId()` (`Date.now().toString()`) y `uniqueId()` (con sufijo aleatorio) de `src/lib/ids.ts` (sin UUID).
   El lint (`react-hooks/purity`) no deja llamar a `Date.now()` directamente en el cuerpo de un componente.
 - **Diálogos** — `alert()` / `confirm()` nativos del navegador (carrito y detalle); modal propio en el historial;
-  `ConfirmDialog` (`<dialog>`) en `/cuenta`, `/grupo` y al eliminar un producto;
+  `ConfirmDialog` (`<dialog>`) en `/cuenta`, `/grupo`, al eliminar un producto y en la página del comercio;
   `<dialog>` nativo con `showModal()` en el detalle (`SepaLinkDialog`: cierra con Escape y devuelve el foco), en el
   carrito (`CartStoreDialog`, se cierra también al ocultarse la página con `<Activity>`; ignora el `close` del mapa que
   se abre encima, que React propaga) y en el lector de códigos
@@ -574,6 +595,8 @@ Al leer de localStorage, `Price.date` vuelve como **string**: siempre comparar c
 | `/calculadora` | `app/calculadora/page.tsx` | Calcular | Comparar presentaciones por precio unitario |
 | `/product/[id]` | `app/product/[id]/page.tsx` | — | Detalle del producto |
 | `/cuenta` | `app/cuenta/page.tsx` | — (ícono del header) | Entrar, estado de la sincronización, salir, borrar la cuenta |
+| `/mis-aportes` | `app/mis-aportes/page.tsx` | — (desde Cuenta) | Comercios, productos y precios propios (spec 40) |
+| `/mis-aportes/comercio` | `app/mis-aportes/comercio/page.tsx` | — | Un comercio (`?k=<storeKey>`): sus productos, Editar, Mapa y Eliminar |
 | `/grupo` | `app/grupo/page.tsx` | — (desde Cuenta) | Crear un grupo o, con grupo, invitar, integrantes, apodo, compartir, salir |
 | `/grupo/unirse` | `app/grupo/unirse/page.tsx` | — | Unirse con el link de invitación (`?c=<código>`) |
 | `/grupo/validar` | `app/grupo/validar/page.tsx` | — (desde Grupo y Cuenta) | Por validar: votar los precios del grupo de los últimos 14 días |
@@ -1063,6 +1086,8 @@ interface CalculatorState {
 - Sección **Grupo** (spec 22): el nombre del grupo y "N integrantes", o "Compartí precios con tu familia o tus
   amigos" / "Crear o unirte a un grupo"; lleva a `/grupo`. Con precios por validar, debajo el link **Por validar
   (N)** a `/grupo/validar` (spec 23; no aparece con 0)
+- Fila **Mis aportes** (spec 40, ícono `ClipboardList`) con "N comercios · N productos · N precios", a `/mis-aportes`;
+  se ve sin Supabase, sin sesión y con sesión
 - Buscar sin productos propios: "Todavía no tenés productos" / "Buscá un producto en Precios Claros o leé su código
   de barras"
 
@@ -1115,6 +1140,35 @@ interface CalculatorState {
   **Deshacer** (`accent-400`, 44 px, `pointer-events-auto`) durante 5 s. **Deshacer** llama a `restoreFavorite(id,
   favoriteAt)` con la fecha que tenía: vuelve a su lugar (si el producto ya no existe, no hace nada). Un aviso a la
   vez: otro desmarcado o un "en el carrito" lo reemplazan. Al ocultarse la página con `<Activity>` el aviso se quita
+
+### Mis aportes (`/mis-aportes`, [SPEC 40](specs/40-mis-aportes-y-editar-comercios.md))
+- Se llega desde la fila de Cuenta (link "Cuenta" con flecha para volver); no está en la barra. Funciona sin cuenta y sin
+  Supabase: son los datos del teléfono
+- Pestañas (`role="tablist"`, flechas, Inicio y Fin) **Comercios (N)**, **Productos (N)** y **Precios (N)**; abre en
+  Comercios. Pestaña y filtros son estado local (se conservan con `<Activity>`). Cada una con su filtro, hasta 50 filas y
+  "Ver 50 más"; sin coincidencias, "Ningún comercio coincide con "…"" (o producto / precio)
+- **Comercios** (`ownStores`, del usado más recientemente): nombre, la dirección o el barrio, "Precios Claros" en una
+  sucursal del SEPA y "8 productos · 12 precios · 3 compras · 1 en el carrito" (`storeCounts`); cada fila abre la página
+  del comercio. Filtro por nombre, dirección o barrio. Vacía: "Todavía no cargaste comercios" con **Cargar un precio**
+- **Productos**: por nombre, con imagen de 40 px, "Marca · 500 g", "Precios Claros" o "A mano" (`isFromSepa`) y "N
+  precios"; cada fila abre el detalle. Vacía: "Todavía no tenés productos"
+- **Precios** (`ownPriceRows`, del más nuevo; sin los de productos que ya no existen): producto, monto, comercio y barrio
+  (o "Sin comercio") y `dd/mm/aaaa`; abre el detalle. Filtro por producto o comercio. Vacía: "Todavía no cargaste precios"
+- Muestra y borra el `flash` ("<nombre> eliminado", 3 s) y pasa a Comercios
+- **Página del comercio** (`/mis-aportes/comercio?k=…`): link "Mis aportes", nombre (`<h1>`), dirección y barrio, "A
+  mano" o "Precios Claros" y los conteos. **Editar**, **Mapa** (con coordenadas; solo ícono en el celular) y **Eliminar**;
+  una sucursal del SEPA no tiene Editar ni Eliminar ("Sucursal de Precios Claros: sus datos no se editan."). Productos
+  (`storeProducts`: con precio, carrito o compra ahí; primero el del precio más reciente, los sin precio por nombre): imagen,
+  "Último $X · dd/mm · N precios" o "Sin precios acá", "En el carrito" / "En 2 compras"; la fila despliega (una a la vez)
+  sus precios ahí y **Ver detalle**. Hasta 20 y "Ver N más"; filtro con más de 10. Clave que no existe: "Este comercio ya
+  no está en tus aportes" con **Ir a Mis aportes**
+- **Editar** (`EditStoreDialog`, pantalla completa en el celular): `OtherStoreForm` con `initial` y **Guardar cambios**;
+  sin cambios cierra sin tocar nada. Con el nombre y el barrio de otro comercio propio, `ConfirmDialog` "Ya tenés Coto
+  (Caballito). Se van a juntar…" con **Juntar**. Con un grupo y **Compartir mis precios**, el aviso ámbar "Los votos de
+  tu grupo sobre los precios de este comercio dejan de contar.". Al guardar, "Comercio actualizado" (3 s)
+- **Eliminar**: con compras, deshabilitado con "No se puede eliminar: está en N compras de tu historial. Podés
+  editarlo."; si no, `ConfirmDialog` con `storeDeleteMessage` ("Se borran sus N precios y sus N productos del carrito
+  pasan a "Sin comercio". No se puede deshacer.", con sesión "También en tus otros dispositivos.")
 
 ### Calculadora de precio unitario (`/calculadora`)
 - Herramienta independiente: no lee ni modifica productos, precios, carrito ni compras
@@ -1532,6 +1586,8 @@ prerrequisitos en [`docs/README.md`](docs/README.md). Ideas sin analizar en [`do
   los propios y los del grupo dentro del radio (spec 38)
 - [x] Página Favoritos en su propia pestaña, con filtro y Deshacer al desmarcar; "Calculadora" pasa a "Calcular" en la
   barra (spec 39)
+- [x] Mis aportes desde Cuenta: comercios, productos y precios propios; página de cada comercio con sus productos;
+  editar (también juntar dos) o eliminar un comercio cargado a mano (spec 40)
 - [ ] Supabase: tiempo real (Fase 2)
 
 ---

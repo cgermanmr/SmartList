@@ -44,6 +44,8 @@ const shortDateTimeFormat = new Intl.DateTimeFormat('es-AR', {
 
 const dayMonthFormat = new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit' });
 
+const dateFormat = new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
 /** dd/MM/yyyy HH:mm */
 export function formatDateTime(date: Date | string): string {
   return dateTimeFormat.format(new Date(date)).replace(',', '');
@@ -62,6 +64,11 @@ export function formatTimeAgo(iso: string, now: Date): string {
 /** dd/MM/yy HH:mm */
 export function formatShortDateTime(date: Date | string): string {
   return shortDateTimeFormat.format(new Date(date)).replace(',', '');
+}
+
+/** dd/MM/yyyy */
+export function formatDate(date: Date | string): string {
+  return dateFormat.format(new Date(date));
 }
 
 /** dd/MM */

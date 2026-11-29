@@ -1,0 +1,271 @@
+'use client';
+
+import { MapPin, Pencil, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useId, useState } from 'react';
+import BranchMap from '@/components/BranchMap';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import ProductImage from '@/components/ProductImage';
+import { Chevron } from '@/components/SepaPriceTable';
+import { useAuth } from '@/components/useAuth';
+import { useNow } from '@/components/useNow';
+import { useProductPhotos } from '@/components/useProductPhotos';
+import { useSepaImages } from '@/components/useSepaImages';
+import { formatDate, formatDayMonth, formatMoney } from '@/lib/format';
+import {
+  OwnStore, ownStores, storeCounts, storeDeleteBlockedReason, storeDeleteMessage, storePageUrl, storeProducts,
+  StoreProduct,
+} from '@/lib/own-stores';
+import { productImageSrc } from '@/lib/photo';
+import { mapStops, MapStop } from '@/lib/route';
+import { filterProducts, useStore } from '@/lib/store';
+import { BackLink, BottomNotice, FilterField, OriginPill, ShowMore, useNotice } from '../ui';
+import EditStoreDialog from './EditStoreDialog';
+
+/** Productos que se muestran de entrada; "Ver N más" muestra el resto */
+const FIRST = 20;
+/** Con más productos que estos aparece el filtro */
+const FILTER_FROM = 10;
+
+const ACTION = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2';
+
+/** Página de un comercio propio (spec 40): sus datos, Editar, Mapa y Eliminar, y todos sus productos con sus precios */
+export default function StorePage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const products = useStore(s => s.products);
+  const prices = useStore(s => s.prices);
+  const cart = useStore(s => s.cart);
+  const purchases = useStore(s => s.purchases);
+  const now = useNow().getTime();
+  const { notice, show } = useNotice();
+  /** Clave nueva después de editar, hasta que la dirección la tenga (router.replace es asincrónico) */
+  const [moved, setMoved] = useState<{ from: string; to: string } | null>(null);
+  /** Se eliminó: no hay que mostrar "ya no está" mientras se sale */
+  const [leaving, setLeaving] = useState(false);
+
+  const param = searchParams.get('k') ?? '';
+  const key = moved && moved.from === param ? moved.to : param;
+  const stores = ownStores(prices, cart, purchases, now);
+  const store = key ? stores.find(s => s.key === key) : undefined;
+
+  if (leaving) return null;
+  if (!store) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <BackLink href="/mis-aportes">Mis aportes</BackLink>
+        <div className="flex flex-col items-center py-12 text-center">
+          <p className="text-lg font-semibold text-gray-900">Este comercio ya no está en tus aportes</p>
+          <Link href="/mis-aportes" className="btn-secondary mt-5">Ir a Mis aportes</Link>
+        </div>
+      </div>
+    );
+  }
+
+  function saved(to: string) {
+    show('Comercio actualizado');
+    if (to === key) return;
+    setMoved({ from: param, to });
+    router.replace(storePageUrl(to), { scroll: false });
+  }
+
+  return (
+    <StoreView
+      key={store.key}
+      store={store}
+      stores={stores}
+      list={storeProducts(store.key, products, prices, cart, purchases)}
+      notice={notice}
+      onSaved={saved}
+      onDeleted={() => setLeaving(true)}
+    />
+  );
+}
+
+interface ViewProps {
+  store: OwnStore;
+  stores: OwnStore[];
+  list: StoreProduct[];
+  notice: string | null;
+  onSaved: (key: string) => void;
+  onDeleted: () => void;
+}
+
+function StoreView({ store, stores, list, notice, onSaved, onDeleted }: ViewProps) {
+  const router = useRouter();
+  const auth = useAuth();
+  const deleteStore = useStore(s => s.deleteStore);
+  const setFlash = useStore(s => s.setFlash);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [map, setMap] = useState<MapStop[] | null>(null);
+  const reasonId = useId();
+
+  const { name, address, barrio } = store.store;
+  const place = [address, barrio].filter(Boolean).join(', ');
+  const stops = mapStops([store.store]);
+  const reason = storeDeleteBlockedReason(store);
+
+  function remove() {
+    setDeleting(false);
+    // Mientras se confirmaba pudo registrarse una compra en otra pestaña o llegar por la sincronización
+    if (!deleteStore(store.key)) return;
+    onDeleted();
+    setFlash(`${name} eliminado`);
+    router.replace('/mis-aportes');
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <BackLink href="/mis-aportes">Mis aportes</BackLink>
+
+      <header className="mb-4">
+        <h1 className="break-words text-3xl font-bold">{name}</h1>
+        {place && <p className="mt-1 break-words text-gray-700">{place}</p>}
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
+          <OriginPill fromSepa={store.fromSepa} />
+          <span>{storeCounts(store)}</span>
+        </p>
+      </header>
+
+      <div className="mb-6 flex flex-wrap gap-2">
+        {!store.fromSepa && (
+          <button type="button" onClick={() => setEditing(true)}
+            className={`${ACTION} border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 focus-visible:ring-primary-500`}>
+            <Pencil aria-hidden="true" className="size-5" /> Editar
+          </button>
+        )}
+        {stops.length > 0 && (
+          <button type="button" onClick={() => setMap(stops)} aria-label={`Ver ${name} en el mapa`}
+            className={`${ACTION} border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 focus-visible:ring-primary-500`}>
+            <MapPin aria-hidden="true" className="size-5" />
+            {/* En el celular, solo el ícono */}
+            <span aria-hidden="true" className="hidden sm:inline">Mapa</span>
+          </button>
+        )}
+        {!store.fromSepa && (
+          // aria-disabled y no disabled: con el teclado se llega al botón y se lee el motivo
+          <button type="button" onClick={() => { if (!reason) setDeleting(true); }}
+            aria-disabled={reason ? true : undefined}
+            aria-describedby={reason ? reasonId : undefined}
+            className={`${ACTION} bg-white ${reason
+              ? 'cursor-not-allowed border-gray-200 text-gray-500 focus-visible:ring-gray-500'
+              : 'border-red-200 text-red-700 hover:bg-red-50 active:bg-red-100 focus-visible:ring-red-500'}`}>
+            <Trash2 aria-hidden="true" className="size-5" /> Eliminar
+          </button>
+        )}
+      </div>
+      {!store.fromSepa && reason && <p id={reasonId} className="-mt-4 mb-6 text-sm text-gray-500">{reason}</p>}
+      {store.fromSepa && (
+        <p className="-mt-3 mb-6 text-sm text-gray-600">Sucursal de Precios Claros: sus datos no se editan.</p>
+      )}
+
+      <ProductList list={list} />
+
+      {!store.fromSepa && (
+        <EditStoreDialog open={editing} store={store} stores={stores} onClose={() => setEditing(false)}
+          onSaved={key => { setEditing(false); onSaved(key); }} />
+      )}
+      <ConfirmDialog
+        open={deleting}
+        title={`¿Eliminar ${name}?`}
+        message={storeDeleteMessage(store, auth.status === 'in')}
+        confirmLabel="Eliminar"
+        danger
+        onConfirm={remove}
+        onCancel={() => setDeleting(false)}
+      />
+      <BranchMap stops={map} onClose={() => setMap(null)} />
+      <BottomNotice text={notice} />
+    </div>
+  );
+}
+
+// ── Productos del comercio ───────────────────────────────────
+
+function ProductList({ list }: { list: StoreProduct[] }) {
+  const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
+  /** Producto desplegado (uno a la vez) */
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const ids = new Set(filterProducts(list.map(sp => sp.product), query).map(p => p.id));
+  const filtered = list.filter(sp => ids.has(sp.product.id));
+  const visible = all ? filtered : filtered.slice(0, FIRST);
+  const images = useSepaImages(visible.map(sp => sp.product.ean));
+  const photoUrl = useProductPhotos(visible.map(sp => sp.product));
+
+  return (
+    <section aria-labelledby="store-products">
+      <h2 id="store-products" className="mb-3 text-xl font-semibold">Productos</h2>
+      {list.length === 0 && <p className="card p-5 text-gray-600">Este comercio no tiene productos</p>}
+      {list.length > FILTER_FROM && (
+        <div className="mb-3">
+          <FilterField id="filtro-productos-comercio" label="Filtrar productos" value={query}
+            onChange={value => { setQuery(value); setAll(false); }} />
+        </div>
+      )}
+      {list.length > 0 && filtered.length === 0 && (
+        <p className="py-12 text-center text-lg text-gray-500">Ningún producto coincide con &quot;{query.trim()}&quot;</p>
+      )}
+      {visible.length > 0 && (
+        <ul className="card divide-y divide-gray-200 overflow-hidden">
+          {visible.map(sp => (
+            <ProductRow key={sp.product.id} item={sp} open={openId === sp.product.id}
+              imageSrc={productImageSrc(sp.product, photoUrl(sp.product), sp.product.ean ? images.get(sp.product.ean) : undefined)}
+              onToggle={() => setOpenId(openId === sp.product.id ? null : sp.product.id)} />
+          ))}
+        </ul>
+      )}
+      {!all && <ShowMore remaining={filtered.length - FIRST} step={Infinity} onMore={() => setAll(true)} />}
+    </section>
+  );
+}
+
+function ProductRow({ item, open, imageSrc, onToggle }: {
+  item: StoreProduct; open: boolean; imageSrc?: string; onToggle: () => void;
+}) {
+  const { product, prices, inCart, purchases } = item;
+  const panelId = `precios-${product.id}`;
+  const [latest] = prices;
+  const usage = [
+    inCart && 'En el carrito',
+    purchases > 0 && (purchases === 1 ? 'En 1 compra' : `En ${purchases} compras`),
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <li>
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={panelId} className="list-row">
+        <ProductImage src={imageSrc} name={product.name} size={40} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{product.name}</span>
+          <span className="block text-sm text-gray-600">
+            {latest
+              ? `Último $${formatMoney(latest.amount)} · ${formatDayMonth(latest.date)} · ${prices.length === 1 ? '1 precio' : `${prices.length} precios`}`
+              : 'Sin precios acá'}
+          </span>
+          {usage && <span className="block text-sm text-gray-500">{usage}</span>}
+        </span>
+        <Chevron open={open} />
+      </button>
+      {open && (
+        <div id={panelId} className="border-t border-gray-200 bg-gray-50 px-3 py-3">
+          {prices.length > 0 ? (
+            <ul className="divide-y divide-gray-200">
+              {prices.map(price => (
+                <li key={price.id} className="flex items-baseline justify-between gap-3 py-2">
+                  <span className="text-gray-700">{formatDate(price.date)}</span>
+                  <span className="font-semibold tabular-nums">${formatMoney(price.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-1 text-sm text-gray-600">Sin precios en este comercio.</p>
+          )}
+          <Link href={`/product/${product.id}`} className="btn-secondary mt-2 w-full">Ver detalle</Link>
+        </div>
+      )}
+    </li>
+  );
+}

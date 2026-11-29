@@ -47,6 +47,17 @@ export function emptyDraft(gps?: LatLng): StoreDraft {
   };
 }
 
+/** Para editar un comercio (spec 40): sus datos, con el punto como marcado en el mapa (no se descarta al escribir) */
+export function draftFromStore(store: StoreRef): StoreDraft {
+  const point = store.lat !== undefined && store.lng !== undefined
+    ? { lat: store.lat, lng: store.lng, source: 'marked' as const }
+    : null;
+  return {
+    name: store.name, address: store.address ?? '', addressTyped: false, barrio: store.barrio ?? '', barrioAuto: false,
+    street: null, gps: null, point,
+  };
+}
+
 /** El punto de una sugerencia deja de valer al cambiar la dirección: vuelve el del GPS, si había */
 function withoutSuggestionPoint(draft: StoreDraft): StorePoint | null {
   if (draft.point?.source !== 'suggestion') return draft.point;
