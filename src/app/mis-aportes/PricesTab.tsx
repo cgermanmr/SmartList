@@ -3,7 +3,7 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { DELETE_PRICE_ATTR, deletePriceLabel, editPriceLabel } from '@/components/EditPriceDialog';
+import { deletePriceLabel, editPriceLabel } from '@/components/EditPriceDialog';
 import { formatDate, formatMoney } from '@/lib/format';
 import { filterPriceRows, PriceRow } from '@/lib/own-stores';
 import { EmptyList, FilterField, ROW_DELETE_BUTTON, ROW_ICON_BUTTON, ShowMore } from './ui';
@@ -53,7 +53,7 @@ export default function PricesTab({ rows, query, onQuery, onEdit, onDelete }: {
                     <Pencil aria-hidden="true" className="size-5" />
                   </button>
                   <button type="button" onClick={() => onDelete(row)} aria-label={deletePriceLabel(price, product.name)}
-                    {...{ [DELETE_PRICE_ATTR]: price.id }} className={ROW_DELETE_BUTTON}>
+                    className={ROW_DELETE_BUTTON}>
                     <Trash2 aria-hidden="true" className="size-5" />
                   </button>
                 </li>

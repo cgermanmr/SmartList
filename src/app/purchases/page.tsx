@@ -1,9 +1,12 @@
 'use client';
 
-import { ChevronDown, ChevronRight, ChevronUp, ShoppingCart } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, ShoppingCart, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
+import BottomNotice, { useNotice } from '@/components/BottomNotice';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { focusHeadingIfLost } from '@/components/EditPriceDialog';
 import ProductImage from '@/components/ProductImage';
 import ShareCartLink from '@/components/ShareCartLink';
 import SpendingVariation from '@/components/SpendingVariation';
@@ -23,6 +26,12 @@ export default function PurchasesPage() {
   const prices = useStore(s => s.prices);
   const products = useStore(s => s.products);
   const loadPurchaseToCart = useStore(s => s.loadPurchaseToCart);
+  const deletePurchase = useStore(s => s.deletePurchase);
+
+  // Eliminar compra (spec 43): confirmación, aviso y el foco al <h1> (la compra ya no está)
+  const heading = useRef<HTMLHeadingElement>(null);
+  const notice = useNotice();
+  const [deleting, setDeleting] = useState<Purchase | null>(null);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [pendingPurchase, setPendingPurchase] = useState<Purchase | null>(null);
@@ -65,6 +74,15 @@ export default function PurchasesPage() {
     }
   }
 
+  /** Eliminar compra confirmada: los precios que registró quedan */
+  function removePurchase() {
+    if (!deleting) return;
+    deletePurchase(deleting.id);
+    setDeleting(null);
+    notice.show(`Compra del ${formatDateTime(deleting.date)} eliminada`);
+    focusHeadingIfLost(heading);
+  }
+
   /** Último precio registrado en el historial de precios para el producto */
   function lastRegisteredPrice(productId: string): number | null {
     return getPriceStats(prices, productId)?.current ?? null;
@@ -72,7 +90,7 @@ export default function PurchasesPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-6">Historial de Compras</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold mb-6 focus:outline-none">Historial de Compras</h1>
 
       {purchases.length > 0 && <SpendingCard purchases={purchases} month={currentMonth} />}
 
@@ -139,12 +157,23 @@ export default function PurchasesPage() {
 
                   <div className="px-4 py-3 bg-gray-50 flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-between">
                     <p className="text-right text-lg font-bold text-green-700">Total: ${formatMoney(purchase.total)}</p>
-                    <ShareCartLink
-                      items={purchase.items.map(item => ({ ...item, store: item.store ?? purchaseStoreRef(purchase) }))}
-                      references={references}
-                      purchaseDate={purchase.date}
-                      className="bg-white"
-                    />
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <ShareCartLink
+                        items={purchase.items.map(item => ({ ...item, store: item.store ?? purchaseStoreRef(purchase) }))}
+                        references={references}
+                        purchaseDate={purchase.date}
+                        className="bg-white"
+                      />
+                      {/* Como Eliminar producto (spec 33): con borde, fondo blanco y texto en rojo */}
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(purchase)}
+                        aria-label={`Eliminar compra del ${date}`}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-700 transition-colors hover:bg-red-50 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 sm:w-auto">
+                        <Trash2 aria-hidden="true" className="size-5" />
+                        Eliminar compra
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -153,6 +182,17 @@ export default function PurchasesPage() {
           );
         })}
       </div>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={deleting ? `¿Eliminar la compra del ${formatDateTime(deleting.date)}?` : ''}
+        message="Los precios que registró quedan en tu historial de precios. No se puede deshacer."
+        confirmLabel="Eliminar compra"
+        danger
+        onConfirm={removePurchase}
+        onCancel={() => setDeleting(null)}
+      />
+      <BottomNotice notice={notice.notice} />
 
       {/* Modal: confirmar carga al carrito */}
       {pendingPurchase && (

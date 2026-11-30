@@ -8,7 +8,7 @@ import BottomNotice, { useNotice } from '@/components/BottomNotice';
 import BranchMap from '@/components/BranchMap';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EditPriceDialog, {
-  DELETE_PRICE_ATTR, deletePriceLabel, editPriceLabel, focusHeadingIfLost, PriceEdit, usePriceDelete,
+  deletePriceLabel, editPriceLabel, focusHeadingIfLost, PriceEdit, usePriceDelete,
 } from '@/components/EditPriceDialog';
 import EditProductDialog from '@/components/EditProductDialog';
 import ProductImage from '@/components/ProductImage';
@@ -48,11 +48,13 @@ export default function StorePage() {
   const purchases = useStore(s => s.purchases);
   const now = useNow().getTime();
   const heading = useRef<HTMLHeadingElement>(null);
-  const notice = useNotice(heading);
+  const notice = useNotice();
   const { show } = notice;
-  // Borrar un precio puede dejar el comercio sin usos: el aviso con Deshacer vive acá, fuera de la vista del comercio
-  const root = useRef<HTMLDivElement>(null);
-  const removePrice = usePriceDelete(notice, root, heading);
+  // Borrar un precio puede dejar el comercio sin usos: la confirmación y el aviso viven acá, fuera de la vista del comercio
+  const removePrice = usePriceDelete(text => {
+    show(text);
+    focusHeadingIfLost(heading);
+  });
   /** Clave nueva después de editar, hasta que la dirección la tenga (router.replace es asincrónico) */
   const [moved, setMoved] = useState<{ from: string; to: string } | null>(null);
   /** Se eliminó: no hay que mostrar "ya no está" mientras se sale */
@@ -86,7 +88,7 @@ export default function StorePage() {
   }
 
   return (
-    <div ref={root}>
+    <div>
       {store ? (
         <StoreView
           key={store.key}
@@ -97,7 +99,7 @@ export default function StorePage() {
           heading={heading}
           onSaved={saved}
           onDeleted={() => setLeaving(true)}
-          onDeletePrice={removePrice}
+          onDeletePrice={removePrice.request}
         />
       ) : (
         <div className="mx-auto max-w-2xl">
@@ -110,7 +112,8 @@ export default function StorePage() {
           </div>
         </div>
       )}
-      <BottomNotice {...notice} />
+      {removePrice.dialog}
+      <BottomNotice notice={notice.notice} />
     </div>
   );
 }
@@ -120,11 +123,11 @@ interface ViewProps {
   stores: OwnStore[];
   list: StoreProduct[];
   notice: ReturnType<typeof useNotice>;
-  /** El <h1>: recibe el foco si el aviso se va con el foco en Deshacer */
+  /** El <h1>: recibe el foco si después de un modal el botón que lo abrió ya no está */
   heading: RefObject<HTMLHeadingElement | null>;
   onSaved: (key: string) => void;
   onDeleted: () => void;
-  /** Borrar un precio con Deshacer (spec 42) */
+  /** Borrar un precio: abre la confirmación (spec 43) */
   onDeletePrice: (price: Price, productName: string) => void;
 }
 
@@ -334,8 +337,7 @@ function ProductRow({ item, open, imageSrc, onToggle, rowActions }: {
                       <Pencil aria-hidden="true" className="size-5" />
                     </button>
                     <button type="button" onClick={() => rowActions.remove(price, product.name)}
-                      aria-label={deletePriceLabel(price, product.name)} {...{ [DELETE_PRICE_ATTR]: price.id }}
-                      className={ROW_DELETE_BUTTON}>
+                      aria-label={deletePriceLabel(price, product.name)} className={ROW_DELETE_BUTTON}>
                       <Trash2 aria-hidden="true" className="size-5" />
                     </button>
                   </span>

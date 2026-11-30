@@ -33,12 +33,14 @@ export default function MyContributionsPage() {
   const [queries, setQueries] = useState<Record<Tab, string>>({ stores: '', products: '', prices: '' });
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ stores: null, products: null, prices: null });
   const heading = useRef<HTMLHeadingElement>(null);
-  const notice = useNotice(heading);
+  const notice = useNotice();
   const { show } = notice;
-  const root = useRef<HTMLDivElement>(null);
-  // Editar y borrar precios (spec 42)
+  // Editar precios (spec 42) y borrarlos con confirmación (spec 43)
   const [priceEdit, setPriceEdit] = useState<PriceEdit | null>(null);
-  const removePrice = usePriceDelete(notice, root, heading);
+  const removePrice = usePriceDelete(text => {
+    show(text);
+    focusHeadingIfLost(heading);
+  });
   // Editar productos cargados a mano (spec 42): se guarda el id, el modal usa el producto actual
   const [productEditId, setProductEditId] = useState<string | null>(null);
   const productEdit = productEditId ? products.find(p => p.id === productEditId) ?? null : null;
@@ -95,13 +97,13 @@ export default function MyContributionsPage() {
 
   function deleteFromDialog(edit: PriceEdit) {
     setPriceEdit(null);
-    removePrice(edit.price, edit.productName);
+    removePrice.request(edit.price, edit.productName);
   }
 
   const setQuery = (key: Tab) => (value: string) => setQueries(q => ({ ...q, [key]: value }));
 
   return (
-    <div ref={root} className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl">
       <BackLink href="/cuenta">Cuenta</BackLink>
       <h1 ref={heading} tabIndex={-1} className="mb-4 text-3xl font-bold focus:outline-none">Mis aportes</h1>
 
@@ -152,7 +154,7 @@ export default function MyContributionsPage() {
           {key === 'prices' && (
             <PricesTab rows={rows} query={queries.prices} onQuery={setQuery('prices')}
               onEdit={row => setPriceEdit({ price: row.price, productName: row.product.name })}
-              onDelete={row => removePrice(row.price, row.product.name)} />
+              onDelete={row => removePrice.request(row.price, row.product.name)} />
           )}
         </div>
       ))}
@@ -160,7 +162,8 @@ export default function MyContributionsPage() {
       <EditProductDialog product={productEdit} onClose={() => setProductEditId(null)} onSaved={productSaved}
         onDeleted={productDeleted} />
       <EditPriceDialog edit={priceEdit} onClose={() => setPriceEdit(null)} onSaved={priceSaved} onDelete={deleteFromDialog} />
-      <BottomNotice {...notice} />
+      {removePrice.dialog}
+      <BottomNotice notice={notice.notice} />
     </div>
   );
 }

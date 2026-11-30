@@ -2,14 +2,14 @@
 
 import { Trash2, TriangleAlert, X } from 'lucide-react';
 import { FormEvent, RefObject, useEffect, useId, useRef, useState } from 'react';
-import { useNotice } from '@/components/BottomNotice';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import PriceStorePicker from '@/components/PriceStorePicker';
 import { useOwnPriceVotes } from '@/components/useOwnPriceVotes';
 import { formatDate, formatMoney } from '@/lib/format';
 import { Price, StoreRef } from '@/lib/models';
 import { editedPrice, priceDay, priceStoreOrNull } from '@/lib/price-form';
 import { priceValidation } from '@/lib/price-validation';
-import { useStore } from '@/lib/store';
+import { priceStoreRef, useStore } from '@/lib/store';
 import { parseAmount } from '@/lib/visit';
 
 // ── Editar y borrar un precio propio (spec 42) ─────────────────
@@ -25,7 +25,7 @@ interface Props {
   onClose: () => void;
   /** Se guardó con cambios */
   onSaved: () => void;
-  /** Borrar precio, desde el pie del modal: quien lo usa cierra el modal y borra con Deshacer */
+  /** Borrar precio, desde el pie del modal: quien lo usa cierra el modal y pide la confirmación */
   onDelete: (edit: PriceEdit) => void;
 }
 
@@ -182,7 +182,7 @@ function EditForm({ edit, onClose, onSaved, onDelete }: { edit: PriceEdit; onClo
   );
 }
 
-// ── Borrar con Deshacer ────────────────────────────────────────
+// ── Borrar con confirmación ────────────────────────────────────
 
 /** "Borrar precio de Leche $1.200,00 del 28/11/2026": nombra producto, monto y fecha */
 export function deletePriceLabel(price: Price, productName: string): string {
@@ -204,29 +204,39 @@ export function focusHeadingIfLost(heading: RefObject<HTMLElement | null>) {
   });
 }
 
-/** Atributo del botón Borrar de cada fila: Deshacer devuelve el foco ahí */
-export const DELETE_PRICE_ATTR = 'data-delete-price';
-
 /**
- * Borrar un precio al tocar, con "Precio de <producto> borrado" y Deshacer 5 s (spec 42). Deshacer lo vuelve a poner
- * (también en su lugar de la visita) y lleva el foco al Borrar de su fila, buscado dentro de `root`, o a `heading`
+ * Borrar un precio con confirmación (spec 43, en lugar del Deshacer de la spec 42). `request` abre la confirmación;
+ * `dialog` va en la página. Al confirmar se borra (también sale de la visita) y `onDeleted` recibe el aviso
+ * "Precio de <producto> borrado"; quien lo usa decide dónde queda el foco. Cancelar devuelve el foco a Borrar
  */
-export function usePriceDelete(
-  notice: ReturnType<typeof useNotice>, root: RefObject<HTMLElement | null>, heading: RefObject<HTMLElement | null>,
-) {
+export function usePriceDelete(onDeleted: (text: string) => void) {
   const deletePrice = useStore(s => s.deletePrice);
-  const restorePrice = useStore(s => s.restorePrice);
+  const [pending, setPending] = useState<PriceEdit | null>(null);
 
-  return function remove(price: Price, productName: string) {
-    const index = useStore.getState().visit?.priceIds.indexOf(price.id) ?? -1;
-    deletePrice(price.id);
-    notice.show(`Precio de ${productName} borrado`, () => {
-      restorePrice(price, index >= 0 ? index : null);
-      requestAnimationFrame(() => {
-        // Si la fila no está a la vista (un producto plegado), el <h1>
-        const button = root.current?.querySelector<HTMLElement>(`[${DELETE_PRICE_ATTR}="${CSS.escape(price.id)}"]`);
-        (button ?? heading.current)?.focus();
-      });
-    });
-  };
+  function confirm() {
+    if (!pending) return;
+    deletePrice(pending.price.id);
+    setPending(null);
+    onDeleted(`Precio de ${pending.productName} borrado`);
+  }
+
+  const dialog = (
+    <ConfirmDialog
+      open={pending !== null}
+      title={pending ? `¿Borrar el precio de ${pending.productName}?` : ''}
+      message={pending ? deletePriceMessage(pending.price) : ''}
+      confirmLabel="Borrar precio"
+      danger
+      onConfirm={confirm}
+      onCancel={() => setPending(null)}
+    />
+  );
+
+  return { request: (price: Price, productName: string) => setPending({ price, productName }), dialog };
+}
+
+/** "$1.200,00 del 28/11/2026 en Coto. No se puede deshacer." (sin comercio, sin "en …") */
+export function deletePriceMessage(price: Price): string {
+  const store = priceStoreRef(price)?.name;
+  return `$${formatMoney(price.amount)} del ${formatDate(price.date)}${store ? ` en ${store}` : ''}. No se puede deshacer.`;
 }

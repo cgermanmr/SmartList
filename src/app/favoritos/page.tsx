@@ -4,6 +4,7 @@ import { Check, Search, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import BranchMap from '@/components/BranchMap';
+import { focusHeadingIfLost } from '@/components/EditPriceDialog';
 import LocationBar from '@/components/LocationBar';
 import ProductCard from '@/components/ProductCard';
 import { useGroupPrices } from '@/components/useGroupPrices';
@@ -20,11 +21,9 @@ import { filterProducts, getPriceStats, getRecentStorePrices, initialCartPrice, 
 
 // ── Favoritos (spec 39) ─────────────────────────────────────
 
-/** Aviso fijo de abajo: "en el carrito" (3 s) o "ya no es favorito" con Deshacer (5 s). Uno a la vez */
+/** Aviso fijo de abajo: "<nombre> en el carrito" (3 s). Uno a la vez */
 interface Notice {
   text: string;
-  /** El favorito desmarcado y la fecha que tenía, para volver a su lugar */
-  undo?: { id: string; favoriteAt: string };
 }
 
 export default function FavoritesPage() {
@@ -36,7 +35,7 @@ export default function FavoritesPage() {
   const updateQuantity = useStore(s => s.updateQuantity);
   const removeFromCart = useStore(s => s.removeFromCart);
   const toggleFavorite = useStore(s => s.toggleFavorite);
-  const restoreFavorite = useStore(s => s.restoreFavorite);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [query, setQuery] = useState('');
   /** Favorito con la lista de comercios desplegada (uno a la vez) */
   const [storesOpenId, setStoresOpenId] = useState<string | null>(null);
@@ -60,7 +59,7 @@ export default function FavoritesPage() {
   const images = useSepaImages(eans);
   const photoUrl = useProductPhotos(visible);
 
-  // Al ocultarse la página (<Activity>) el aviso se quita: ya no se puede deshacer
+  // Al ocultarse la página (<Activity>) el aviso se quita
   useEffect(() => () => {
     clearTimeout(noticeTimer.current);
     setNotice(null);
@@ -72,24 +71,14 @@ export default function FavoritesPage() {
     noticeTimer.current = setTimeout(() => setNotice(null), ms);
   }
 
-  function closeNotice() {
-    clearTimeout(noticeTimer.current);
-    setNotice(null);
-  }
-
-  // ── Desmarcar y Deshacer ───────────────────────────────────
+  // ── Desmarcar (spec 43: sin aviso ni confirmación) ─────────
+  // La tarjeta se va con la estrella que tenía el foco: pasa al <h1>
   function unmark(product: Product) {
-    const favoriteAt = product.favoriteAt;
+    const wasFavorite = product.favoriteAt !== undefined;
     toggleFavorite(product.id);
-    if (favoriteAt === undefined) return;
+    if (!wasFavorite) return;
     if (storesOpenId === product.id) setStoresOpenId(null);
-    show({ text: `${product.name} ya no es favorito`, undo: { id: product.id, favoriteAt } }, 5000);
-  }
-
-  // Vuelve con la misma fecha: a su lugar en la lista. Si el producto ya no existe, restoreFavorite no hace nada
-  function undo() {
-    if (notice?.undo) restoreFavorite(notice.undo.id, notice.undo.favoriteAt);
-    closeNotice();
+    focusHeadingIfLost(heading);
   }
 
   // ── Carrito ────────────────────────────────────────────────
@@ -146,7 +135,7 @@ export default function FavoritesPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-3xl font-bold">Favoritos</h1>
+      <h1 ref={heading} tabIndex={-1} className="mb-4 text-3xl font-bold focus:outline-none">Favoritos</h1>
 
       <LocationBar />
 
@@ -186,27 +175,13 @@ export default function FavoritesPage() {
         </>
       )}
 
-      {/* Aviso fijo abajo, como el de Buscar. La región queda montada; solo el botón recibe toques */}
+      {/* Aviso fijo abajo, como el de Buscar. La región queda montada */}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex justify-center md:bottom-14">
         {notice && (
-          <div className="flex min-w-0 max-w-sm items-center gap-2 rounded-xl bg-primary-900 py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-lg">
-            {notice.undo ? (
-              <>
-                <span className="min-w-0 flex-1 break-words py-2">{notice.text}</span>
-                <button
-                  type="button"
-                  onClick={undo}
-                  className="pointer-events-auto min-h-11 shrink-0 rounded-lg px-3 font-bold text-accent-400 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
-                  Deshacer
-                </button>
-              </>
-            ) : (
-              <p className="flex min-w-0 items-start gap-2 py-2 pr-3">
-                <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-400" />
-                <span className="min-w-0 break-words">{notice.text}</span>
-              </p>
-            )}
-          </div>
+          <p className="flex min-w-0 max-w-sm items-start gap-2 rounded-xl bg-primary-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-400" />
+            <span className="min-w-0 break-words">{notice.text}</span>
+          </p>
         )}
       </div>
 

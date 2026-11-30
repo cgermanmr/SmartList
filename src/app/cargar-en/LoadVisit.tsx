@@ -3,6 +3,7 @@
 import { Check, Store } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { usePriceDelete } from '@/components/EditPriceDialog';
 import { ManualEanError } from '@/components/ManualProductFields';
 import PriceProductPicker, { useEanLookup } from '@/components/PriceProductPicker';
 import PriceStorePicker from '@/components/PriceStorePicker';
@@ -60,10 +61,9 @@ interface Errors {
 
 type Field = 'scan' | 'product' | 'ean' | 'amount';
 
-/** Aviso fijo de abajo: "<producto> $X" (3 s) o "Precio de <producto> borrado" con Deshacer (5 s). Uno a la vez */
+/** Aviso fijo de abajo: "<producto> $X" o "Precio de <producto> borrado" (3 s). Uno a la vez */
 interface Notice {
   text: string;
-  undo?: { price: Price; index: number };
 }
 
 function VisitScreen({ visit }: { visit: Visit }) {
@@ -73,8 +73,6 @@ function VisitScreen({ visit }: { visit: Visit }) {
   const products = useStore(s => s.products);
   const addProduct = useStore(s => s.addProduct);
   const saveVisitPrice = useStore(s => s.saveVisitPrice);
-  const deletePrice = useStore(s => s.deletePrice);
-  const restoreVisitPrice = useStore(s => s.restoreVisitPrice);
   const now = useNow().getTime();
   const amountId = useId();
   const { store } = visit;
@@ -227,18 +225,11 @@ function VisitScreen({ visit }: { visit: Visit }) {
     focus('scan');
   }
 
-  // ── Lista ──────────────────────────────────────────────────
-  function remove(price: Price, productName: string) {
-    const index = visit.priceIds.indexOf(price.id);
-    deletePrice(price.id);
-    show({ text: `Precio de ${productName} borrado`, undo: { price, index } }, 5000);
-  }
-
-  function undo() {
-    if (notice?.undo) restoreVisitPrice(notice.undo.price, notice.undo.index);
-    clearTimeout(noticeTimer.current);
-    setNotice(null);
-  }
+  // ── Lista: borrar con confirmación (spec 43); después, el foco vuelve a Leer código, como al guardar ──
+  const removePrice = usePriceDelete(text => {
+    show({ text }, 3000);
+    focus('scan');
+  });
 
   const loaded = visitPrices(visit, prices);
   const chosenProductId = choice?.kind === 'own' ? choice.product.id : null;
@@ -302,29 +293,16 @@ function VisitScreen({ visit }: { visit: Visit }) {
         )}
       </form>
 
-      <VisitList rows={loaded} onRemove={remove} />
+      <VisitList rows={loaded} onRemove={removePrice.request} />
+      {removePrice.dialog}
 
-      {/* Aviso fijo abajo, como el de Buscar. La región queda montada; solo el botón recibe toques */}
+      {/* Aviso fijo abajo, como el de Buscar. La región queda montada */}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center md:bottom-14">
         {notice && (
-          <div className="flex min-w-0 max-w-sm items-center gap-2 rounded-xl bg-primary-900 py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-lg">
-            {notice.undo ? (
-              <>
-                <span className="min-w-0 flex-1 break-words py-2">{notice.text}</span>
-                <button
-                  type="button"
-                  onClick={undo}
-                  className="pointer-events-auto min-h-11 shrink-0 rounded-lg px-3 font-bold text-accent-400 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
-                  Deshacer
-                </button>
-              </>
-            ) : (
-              <p className="flex min-w-0 items-start gap-2 py-2 pr-3">
-                <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-400" />
-                <span className="min-w-0 break-words">{notice.text}</span>
-              </p>
-            )}
-          </div>
+          <p className="flex min-w-0 max-w-sm items-start gap-2 rounded-xl bg-primary-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-400" />
+            <span className="min-w-0 break-words">{notice.text}</span>
+          </p>
         )}
       </div>
     </div>

@@ -269,14 +269,33 @@ horizontal.
 
 - [ ] **86.** Con cuenta y dos dispositivos: renombrar un producto y pasar un precio a otro comercio en uno; los dos
       cambios aparecen en el otro.
-- [ ] **87.** Con cuenta: borrar un precio, esperar a que suba (más de 2 s) y tocar **Deshacer**: el precio vuelve en
-      los dos dispositivos.
+- [ ] **87.** Con cuenta y dos dispositivos: borrar un precio (con la confirmación de la spec 43) en uno; desaparece en
+      el otro.
 - [ ] **88.** Con un grupo: votar un precio propio desde otra cuenta del grupo y abrir **Editar precio**: aparece el
       aviso ámbar de los votos. Sin votos, no aparece.
 - [ ] **89.** Con cuenta: cambiar la foto de un producto desde el modal; en el otro dispositivo se ve la foto nueva y la
       anterior se borra del bucket.
 - [ ] **90.** En el celular: el modal de editar precio con el teclado abierto deja ver el campo y **Guardar cambios**;
-      Borrar desde una fila con TalkBack o VoiceOver anuncia "Precio de … borrado" y el foco queda en **Deshacer**.
+      Borrar desde una fila con TalkBack o VoiceOver anuncia la confirmación y, al confirmar, "Precio de … borrado".
+
+### Eliminar una compra y confirmar los borrados (spec 43)
+
+Desde la spec 43 la app no tiene **Deshacer**: lo que las pruebas de las specs 39, 41 y 42 verificaron de Deshacer ya
+no aplica.
+
+Verificado en la computadora (build local, sin cuenta): eliminar una compra con el teclado (la confirmación abre con el
+foco en Cancelar, Escape la cierra sin borrar y devuelve el foco al botón, Tab y Enter confirman y el foco queda en el
+título); los precios que registró quedan; la confirmación abierta se cierra al ir al carrito y volver, sin borrar; la
+única compra ("No hay compras registradas"); el pie en una fila desde `sm` y en columna a 320 y 375 px, sin
+desplazamiento horizontal. Borrar un precio con confirmación desde Precios de Mis aportes, el modal Editar precio
+(Cancelar devuelve el foco a Editar), la página del comercio, el detalle y Cargados ahora (al confirmar, el foco a Leer
+código). Desmarcar un favorito: la tarjeta se va sin aviso y el foco queda en el título.
+
+- [ ] **91.** Con cuenta y dos dispositivos: eliminar una compra en uno; desaparece en el otro.
+- [ ] **92.** En el celular con TalkBack o VoiceOver: **Eliminar compra** anuncia la confirmación con su título y su
+      mensaje y, al confirmar, "Compra del … eliminada".
+- [ ] **93.** En el celular, en una visita: borrar varios precios seguidos desde **Cargados ahora** con la confirmación
+      no resulta incómodo (si lo es, anotarlo para una spec nueva).
 
 ## Resultados
 

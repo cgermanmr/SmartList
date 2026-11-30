@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CartItem, Price, Product } from './models';
+import type { CartItem, Price, Product, Purchase } from './models';
 import type { RemoteRow, SyncRecord } from './sync';
 
 // localStorage en memoria para el entorno de Node
@@ -397,36 +397,36 @@ describe('origen de los productos (spec 36)', () => {
   });
 });
 
+type Remote = Awaited<ReturnType<typeof load>>['remote'];
+
+/** Base en memoria con las reglas de user_records: un cambio más viejo que el guardado no lo pisa */
+function server(remote: Remote, initial: RemoteRow[]) {
+  const rows = new Map(initial.map(r => [`${r.collection}/${r.id}`, r]));
+  let clock = Date.parse('2026-11-17T14:00:00.000Z');
+  vi.mocked(remote.pushRecords).mockImplementation(async (_userId, records) => {
+    for (const r of records) {
+      const id = `${r.collection}/${r.id}`;
+      const stored = rows.get(id);
+      if (stored && Date.parse(r.modifiedAt) < Date.parse(stored.modified_at)) continue;
+      clock += 1000;
+      rows.set(id, {
+        collection: r.collection, id: r.id, data: r.deleted ? null : r.data, deleted: r.deleted,
+        modified_at: r.modifiedAt, synced_at: new Date(clock).toISOString(),
+      });
+    }
+  });
+  // Baja siempre todo: lo más exigente con las filas repetidas
+  vi.mocked(remote.pullRows).mockImplementation(async () => [...rows.values()]);
+  return rows;
+}
+
+function deletedRow(collection: RemoteRow['collection'], id: string, modified: string): RemoteRow {
+  return { collection, id, data: null, deleted: true, modified_at: modified, synced_at: '2026-11-17T14:00:00+00:00' };
+}
+
 describe('eliminar un producto con dos dispositivos (spec 33)', () => {
   const ON_TIME = '2026-11-17T13:00:00+00:00';
   const AHEAD = '2099-01-01T00:00:00+00:00';   // el otro dispositivo adelanta (o este atrasa)
-
-  type Remote = Awaited<ReturnType<typeof load>>['remote'];
-
-  /** Base en memoria con las reglas de user_records: un cambio más viejo que el guardado no lo pisa */
-  function server(remote: Remote, initial: RemoteRow[]) {
-    const rows = new Map(initial.map(r => [`${r.collection}/${r.id}`, r]));
-    let clock = Date.parse('2026-11-17T14:00:00.000Z');
-    vi.mocked(remote.pushRecords).mockImplementation(async (_userId, records) => {
-      for (const r of records) {
-        const id = `${r.collection}/${r.id}`;
-        const stored = rows.get(id);
-        if (stored && Date.parse(r.modifiedAt) < Date.parse(stored.modified_at)) continue;
-        clock += 1000;
-        rows.set(id, {
-          collection: r.collection, id: r.id, data: r.deleted ? null : r.data, deleted: r.deleted,
-          modified_at: r.modifiedAt, synced_at: new Date(clock).toISOString(),
-        });
-      }
-    });
-    // Baja siempre todo: lo más exigente con las filas repetidas
-    vi.mocked(remote.pullRows).mockImplementation(async () => [...rows.values()]);
-    return rows;
-  }
-
-  function deletedRow(collection: RemoteRow['collection'], id: string, modified: string): RemoteRow {
-    return { collection, id, data: null, deleted: true, modified_at: modified, synced_at: '2026-11-17T14:00:00+00:00' };
-  }
 
   it('el borrado del producto se sube después de los de sus precios y su ítem', async () => {
     storage.setItem(SYNC, JSON.stringify({ userId: 'u1', cursor: null }));
@@ -495,6 +495,39 @@ describe('eliminar un producto con dos dispositivos (spec 33)', () => {
 
     expect(useStore.getState().products).toEqual([]);
     expect(useStore.getState().prices).toEqual([]);
+    expect(engine.pendingCount()).toBe(0);
+  });
+});
+
+describe('eliminar una compra con dos dispositivos (spec 43)', () => {
+  const compra: Purchase = {
+    id: 'c', date: '2026-11-10T10:00:00.000Z', items: [item('i', 'a')], total: 100, store: 'Coto',
+  };
+
+  it('eliminar una compra encola un solo registro purchases borrado', async () => {
+    storage.setItem(SYNC, JSON.stringify({ userId: 'u1', cursor: null }));
+    storage.setItem('preciolocal_products', JSON.stringify([product('a')]));
+    storage.setItem('preciolocal_prices', JSON.stringify([price('p', 'a')]));
+    storage.setItem('preciolocal_purchases', JSON.stringify([compra]));
+    const { useStore, engine } = await load();
+    useStore.getState().deletePurchase('c');
+    expect(saved<SyncRecord[]>(OUTBOX)?.map(r => `${r.collection}/${r.id}/${r.deleted}`)).toEqual(['purchases/c/true']);
+    expect(engine.pendingCount()).toBe(1);
+  });
+
+  it('un producto que otro dispositivo eliminó y solo usaba esa compra no vuelve después de eliminarla', async () => {
+    storage.setItem(SYNC, JSON.stringify({ userId: 'u1', cursor: null }));
+    storage.setItem('preciolocal_products', JSON.stringify([product('a')]));
+    storage.setItem('preciolocal_purchases', JSON.stringify([compra]));
+    const { remote, useStore, engine } = await load();
+    useStore.getState().deletePurchase('c');
+    const rows = server(remote, [deletedRow('products', 'a', '2026-11-17T13:00:00+00:00')]);
+
+    await engine.startSync('u1');
+
+    expect(useStore.getState().products).toEqual([]);
+    expect(useStore.getState().purchases).toEqual([]);
+    expect(rows.get('products/a')?.deleted).toBe(true);
     expect(engine.pendingCount()).toBe(0);
   });
 });

@@ -119,7 +119,7 @@ src/
 │   ├── purchases/page.tsx      # Historial de compras, Repetir compra, tarjeta del gasto del mes (link a /gastos)
 │   ├── gastos/page.tsx         # Panel de gasto mensual: selector de mes, resumen, gráfico y desgloses
 │   ├── calculadora/page.tsx    # Calculadora de precio unitario
-│   ├── favoritos/page.tsx      # Favoritos (spec 39): filtro, ProductCard de cada favorito y Deshacer al desmarcar
+│   ├── favoritos/page.tsx      # Favoritos (spec 39): filtro y ProductCard de cada favorito; desmarcar la saca sin aviso
 │   ├── cuenta/                 # page.tsx (sesión, estado de la sincronización, sección Grupo y Por validar (N), fila Mis
 │   │                           #   aportes, cerrar sesión, borrar la cuenta) + SignInForm.tsx (Google o mail → código de 6 dígitos; redirectTo, title)
 │   ├── grupo/                  # page.tsx (estados: sin Supabase, sin sesión, cargando, error) + CreateGroup.tsx
@@ -136,8 +136,8 @@ src/
 │   │                           #   juntar, aviso del grupo)
 │   ├── cargar-en/              # Cargar en un comercio (spec 41): page.tsx (Suspense) + LoadVisit.tsx (useSearchParams:
 │   │                           #   ?ean=&monto=; sin visita, PriceStorePicker; con visita, VisitBar fija, producto, contexto
-│   │                           #   del precio, Precio y Guardar, avisos con Deshacer) + VisitList.tsx (Cargados ahora:
-│   │                           #   Editar en línea y Borrar)
+│   │                           #   del precio, Precio y Guardar, avisos) + VisitList.tsx (Cargados ahora: Editar en línea
+│   │                           #   y Borrar con confirmación)
 │   ├── privacidad/page.tsx     # Qué se guarda, dónde y cómo borrarlo (Server Component)
 │   └── not-found.tsx           # Redirige a /
 ├── assets/                     # Rubik-SemiBold.ttf (OFL, Rubik-OFL.txt) para opengraph-image: el build no la descarga
@@ -164,11 +164,11 @@ src/
 │   ├── ConfirmDialog.tsx       # <dialog> de confirmación (cerrar sesión con pendientes, borrar la cuenta, eliminar)
 │   ├── DeleteProduct.tsx       # "Eliminar producto" al pie del detalle (spec 33) y del modal Editar producto (spec 42:
 │   │                           #   onDeleted se queda en la página, inDialog): botón, motivo y confirmación
-│   ├── BottomNotice.tsx        # Aviso fijo abajo (specs 40 y 42): useNotice(heading) (3 s, o 5 s con Deshacer; el foco
-│   │                           #   pasa a Deshacer y, si se va con él, al <h1>) y BottomNotice
+│   ├── BottomNotice.tsx        # Aviso fijo abajo (specs 40, 42 y 43): useNotice() (3 s, uno a la vez; se quita
+│   │                           #   al ocultarse la página) y BottomNotice. Sin Deshacer (spec 43)
 │   ├── EditPriceDialog.tsx     # Modal "Editar precio" (spec 42): monto, día y comercio (PriceStorePicker), aviso de votos y
-│   │                           #   Borrar; usePriceDelete (borrar con Deshacer, el foco de vuelta a Borrar),
-│   │                           #   focusHeadingIfLost y los aria-label de las filas
+│   │                           #   Borrar; usePriceDelete (borrar con ConfirmDialog, spec 43: request y dialog),
+│   │                           #   deletePriceMessage, focusHeadingIfLost y los aria-label de las filas
 │   ├── EditProductDialog.tsx   # Modal "Editar producto" (spec 42): nombre, marca, presentación, categoría y foto propia
 │   │                           #   (la que tiene, una nueva o ninguna) y Eliminar producto al pie
 │   ├── FavoriteButton.tsx      # Estrella de favorito (spec 37): solo ícono, 44 px, aria-pressed
@@ -392,8 +392,7 @@ src/
   `visit.ts` usa `storeKey` del store y `storage.ts` no puede depender de él); vencida (más de 12 h) o inválida, borra la
   clave. `startVisit` en el mismo `storeKey` sigue la que está. `saveVisitPrice(price, replaceId?)` guarda el precio o
   cambia monto y fecha del de hoy en ese comercio (`todayPriceAt`, el más reciente) y suma el id a la visita, en **un solo
-  `set`**; `deletePrice` (general, también para la spec 42) lo saca de la visita; `restoreVisitPrice` lo vuelve a poner en
-  su posición (Deshacer, con `restorePrice`). `editStore` cambia `visit.store` si tiene una de las claves editadas y `deleteStore` termina la
+  `set`**; `deletePrice` (general, también para la spec 42) lo saca de la visita. `editStore` cambia `visit.store` si tiene una de las claves editadas y `deleteStore` termina la
   visita de ese comercio. `resetUserData` y `forgetAccount` (cuenta borrada desde otro dispositivo) también la borran
 - **Editar productos y precios** ([SPEC 42](specs/42-editar-productos-y-precios.md)) — `editProduct(id, product)`
   reemplaza el producto y pasa el nombre a `productName` de su ítem del carrito en **un solo `set`** (las compras guardan
@@ -403,8 +402,7 @@ src/
   `editPrice(id, price)` reemplaza el precio (`editedPrice`: un comercio nuevo como `priceAt`; con `store` null, el
   comercio no cambia) y, si era de la visita y cambia de `storeKey`, lo saca de ella en el mismo `set`. No junta
   precios del mismo día y comercio. Un precio no puede quedar sin comercio; uno viejo sin comercio se guarda igual si
-  solo cambian monto o día. Borrar es `deletePrice` al tocar y **Deshacer** 5 s con `restorePrice(price, visitIndex)`
-  (de vuelta en la visita solo si es de su comercio). El aviso de votos usa `useOwnPriceVotes([id])`: solo con votos
+  solo cambian monto o día. Borrar es `deletePrice` después de confirmar (`usePriceDelete`, spec 43). El aviso de votos usa `useOwnPriceVotes([id])`: solo con votos
   que cuentan. Editar o borrar un precio no cambia la compra que lo registró
 - **Origen del producto** ([SPEC 36](specs/36-vinculo-solo-en-productos-a-mano.md)) — `Product.origin` se escribe al
   crearlo: `'sepa'` desde `productFromSepa` (Buscar, el lector, Cargar precio con un resultado del catálogo, un carrito
@@ -585,7 +583,8 @@ src/
 - **IDs** — `newId()` (`Date.now().toString()`) y `uniqueId()` (con sufijo aleatorio) de `src/lib/ids.ts` (sin UUID).
   El lint (`react-hooks/purity`) no deja llamar a `Date.now()` directamente en el cuerpo de un componente.
 - **Diálogos** — `alert()` / `confirm()` nativos del navegador (carrito y detalle); modal propio en el historial;
-  `ConfirmDialog` (`<dialog>`) en `/cuenta`, `/grupo`, al eliminar un producto y en la página del comercio;
+  `ConfirmDialog` (`<dialog>`) en `/cuenta`, `/grupo`, al eliminar un producto y en la página del comercio, y (spec 43)
+  al borrar un precio y al eliminar una compra: la app no tiene **Deshacer**;
   `EditProductDialog` y `EditPriceDialog` (spec 42) en Mis aportes, la página del comercio y el detalle;
   `<dialog>` nativo con `showModal()` en el detalle (`SepaLinkDialog`: cierra con Escape y devuelve el foco), en el
   carrito (`CartStoreDialog`, se cierra también al ocultarse la página con `<Activity>`; ignora el `close` del mapa que
@@ -1012,7 +1011,7 @@ interface CalculatorState {
   el resumen de los votos con los apodos
 - Gráfico de tendencia en **SVG propio** (`PriceChart`, sin librerías), solo si hay más de 3 precios
 - Historial de precios con barrio, tienda y fecha; cada uno con **Editar** (lápiz: `EditPriceDialog`, spec 42) y
-  **Borrar** (al tocar, "Precio de <producto> borrado" con **Deshacer** 5 s)
+  **Borrar** (con confirmación, spec 43: "¿Borrar el precio de <producto>?" y después "Precio de <producto> borrado")
 - Agregar al carrito con el precio actual
 - **Eliminar producto** ([SPEC 33](specs/33-eliminar-producto.md), `DeleteProduct`), al pie: solo los que no tienen código
   de barras y no están en ninguna compra. Si no, el botón queda deshabilitado (`aria-disabled`, se puede enfocar) con el
@@ -1105,6 +1104,13 @@ interface CalculatorState {
 - Lista expandible de compras (`aria-expanded` / `aria-controls`); el medio de pago se muestra con `paymentLabel`
   (una compra vieja con `'efectivo'` dice "Efectivo")
 - **Compartir por WhatsApp** en el pie de la compra expandida (spec 31): "Compra del dd/mm/aaaa" con su fecha local
+- **Eliminar compra** ([SPEC 43](specs/43-eliminar-compra.md)) en el mismo pie, con el estilo de **Eliminar producto**
+  (borde, `Trash2`, texto en rojo; `aria-label="Eliminar compra del dd/mm/aaaa hh:mm"`). El pie va en columna en el
+  celular (total, Compartir, Eliminar) y desde `sm` en una fila (Compartir y Eliminar a la izquierda, el total a la
+  derecha). Pide confirmación (`ConfirmDialog`: "¿Eliminar la compra del dd/mm/aaaa hh:mm?", "Los precios que registró
+  quedan en tu historial de precios. No se puede deshacer." y **Eliminar compra** en rojo); Cancelar o Escape devuelven
+  el foco al botón. Al confirmar, `deletePurchase` (un solo `set`; los precios que registró **quedan**), el aviso "Compra
+  del dd/mm/aaaa hh:mm eliminada" (3 s) y el foco al `<h1>`. Con cuenta el borrado viaja como cualquier otro
 - Por ítem: imagen de 40 px (por el EAN del producto propio; si el producto ya no existe, la inicial del nombre
   guardado) y variación % del precio pagado vs último precio registrado
 - "Repetir" (botón hermano del de expandir, con `aria-label` "Repetir compra del dd/MM/yyyy"): si el carrito tiene
@@ -1198,10 +1204,8 @@ interface CalculatorState {
   precio propio (**Añadir Carrito** y "Buscando precio…"), comercios cercanos, precios del grupo con ubicación,
   imágenes y fotos. Un `BranchMap` para toda la página. Agregar (sin comercio o en un comercio) muestra "<nombre> en el
   carrito" (3 s)
-- **Desmarcar** la estrella saca la tarjeta enseguida y muestra el aviso fijo "<nombre> ya no es favorito" con
-  **Deshacer** (`accent-400`, 44 px, `pointer-events-auto`) durante 5 s. **Deshacer** llama a `restoreFavorite(id,
-  favoriteAt)` con la fecha que tenía: vuelve a su lugar (si el producto ya no existe, no hace nada). Un aviso a la
-  vez: otro desmarcado o un "en el carrito" lo reemplazan. Al ocultarse la página con `<Activity>` el aviso se quita
+- **Desmarcar** la estrella saca la tarjeta enseguida, sin aviso ni confirmación (spec 43: ya no hay **Deshacer**), y
+  el foco pasa al `<h1>` "Favoritos". Al ocultarse la página con `<Activity>` el aviso "en el carrito" se quita
 
 ### Mis aportes (`/mis-aportes`, [SPEC 40](specs/40-mis-aportes-y-editar-comercios.md))
 - Se llega desde la fila de Cuenta (link "Cuenta" con flecha para volver); no está en la barra. Funciona sin cuenta y sin
@@ -1218,7 +1222,7 @@ interface CalculatorState {
   productos"
 - **Precios** (`ownPriceRows`, del más nuevo; sin los de productos que ya no existen): producto, monto, comercio y barrio
   (o "Sin comercio") y `dd/mm/aaaa`; abre el detalle. **Editar** (`EditPriceDialog`: monto, fecha y comercio, "Precio
-  actualizado") y **Borrar** (con Deshacer 5 s) al lado de cada fila (spec 42). Filtro por producto o comercio. Vacía:
+  actualizado") y **Borrar** (con confirmación, spec 43) al lado de cada fila (spec 42). Filtro por producto o comercio. Vacía:
   "Todavía no cargaste precios"
 - Muestra y borra el `flash` ("<nombre> eliminado", 3 s) y pasa a Comercios
 - Arriba de las pestañas, **Cargar en un comercio** (spec 41): a `/cargar-en` (con visita la sigue; sin visita pide el
@@ -1263,8 +1267,8 @@ interface CalculatorState {
 - **Cargados ahora (N)** (`visitPrices`, del último al primero; sin los borrados): imagen de 40 px, nombre (link al
   detalle), monto y `hh:mm` (`formatTime`). **Editar** (`Pencil`, 44 px): campo en línea, Enter o **Guardar** cambia el
   monto (`updatePrice`), Escape o **Cancelar** vuelve sin cambios, vacío o 0 no se guarda; el foco vuelve a Editar.
-  **Borrar** (`Trash2`): `deletePrice` enseguida y "Precio de <producto> borrado" con **Deshacer** 5 s
-  (`restoreVisitPrice`, mismo precio en su lugar). Borrar no borra el producto. Vacía: "Todavía no cargaste precios en
+  **Borrar** (`Trash2`): confirmación (spec 43); al confirmar, `deletePrice`, "Precio de <producto> borrado" (3 s) y
+  el foco a **Leer código** (o al buscador); Cancelar lo devuelve a Borrar. Borrar no borra el producto. Vacía: "Todavía no cargaste precios en
   esta visita."
 - **Terminar:** `endVisit`; con precios va a la página del comercio con el `flash` "Cargaste N precios en <comercio>"; sin
   precios, a `/upload`. Salir de la pantalla, cerrar la app o recargar no la termina
@@ -1683,15 +1687,17 @@ prerrequisitos en [`docs/README.md`](docs/README.md). Ideas sin analizar en [`do
   (spec 37)
 - [x] Comercios cercanos por precio: los precios propios sin punto en el mapa entran en el orden y "Desde $X" cuenta
   los propios y los del grupo dentro del radio (spec 38)
-- [x] Página Favoritos en su propia pestaña, con filtro y Deshacer al desmarcar; "Calculadora" pasa a "Calcular" en la
+- [x] Página Favoritos en su propia pestaña, con filtro; "Calculadora" pasa a "Calcular" en la
   barra (spec 39)
 - [x] Mis aportes desde Cuenta: comercios, productos y precios propios; página de cada comercio con sus productos;
   editar (también juntar dos) o eliminar un comercio cargado a mano (spec 40)
 - [x] Cargar en un comercio: un producto tras otro (leer, buscar o a mano) con el comercio fijo, último precio acá y el
-  de Precios Claros en la sucursal, reemplazo del precio de hoy y la lista de la visita con editar, borrar y deshacer;
+  de Precios Claros en la sucursal, reemplazo del precio de hoy y la lista de la visita con editar y borrar;
   la visita sobrevive a una recarga (spec 41)
 - [x] Editar productos cargados a mano (nombre, marca, presentación, categoría y foto) y editar el monto, el día y el
-  comercio de cualquier precio o borrarlo con Deshacer, desde Mis aportes, la página del comercio y el detalle (spec 42)
+  comercio de cualquier precio o borrarlo, desde Mis aportes, la página del comercio y el detalle (spec 42)
+- [x] Eliminar una compra entera desde Historial (los precios que registró quedan) y confirmación en lugar de Deshacer
+  en todos los borrados (spec 43)
 - [ ] Supabase: tiempo real (Fase 2)
 
 ---

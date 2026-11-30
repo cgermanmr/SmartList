@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import BottomNotice, { useNotice } from '@/components/BottomNotice';
 import DeleteProduct from '@/components/DeleteProduct';
 import EditPriceDialog, {
-  DELETE_PRICE_ATTR, deletePriceLabel, editPriceLabel, focusHeadingIfLost, PriceEdit, usePriceDelete,
+  deletePriceLabel, editPriceLabel, focusHeadingIfLost, PriceEdit, usePriceDelete,
 } from '@/components/EditPriceDialog';
 import EditProductDialog from '@/components/EditProductDialog';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -45,9 +45,12 @@ export default function ProductDetail() {
   const [editingProduct, setEditingProduct] = useState(false);
   const [priceEdit, setPriceEdit] = useState<PriceEdit | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const notice = useNotice(heading);
-  const removePrice = usePriceDelete(notice, root, heading);
+  const notice = useNotice();
+  // Borrar un precio con confirmación (spec 43)
+  const removePrice = usePriceDelete(text => {
+    notice.show(text);
+    focusHeadingIfLost(heading);
+  });
   const [linkOpen, setLinkOpen] = useState(false);
   // Eliminado desde acá (spec 33): nada que mostrar mientras se navega a Buscar. Al ocultarse la página se olvida
   const [leaving, setLeaving] = useState(false);
@@ -138,7 +141,7 @@ export default function ProductDetail() {
   }
 
   return (
-    <div ref={root}>
+    <div>
       <div className="mb-6">
         <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 text-primary-700 hover:text-primary-800 font-semibold">
           <ArrowLeft aria-hidden="true" className="size-5" />
@@ -291,8 +294,7 @@ export default function ProductDetail() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => removePrice(price, product.name)}
-                        {...{ [DELETE_PRICE_ATTR]: price.id }}
+                        onClick={() => removePrice.request(price, product.name)}
                         className="flex size-11 items-center justify-center rounded-lg text-gray-500 hover:text-red-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                         aria-label={deletePriceLabel(price, product.name)}>
                         <Trash2 aria-hidden="true" className="size-4" />
@@ -333,9 +335,10 @@ export default function ProductDetail() {
         edit={priceEdit}
         onClose={() => setPriceEdit(null)}
         onSaved={() => { setPriceEdit(null); notice.show('Precio actualizado'); focusHeadingIfLost(heading); }}
-        onDelete={edit => { setPriceEdit(null); removePrice(edit.price, edit.productName); }}
+        onDelete={edit => { setPriceEdit(null); removePrice.request(edit.price, edit.productName); }}
       />
-      <BottomNotice {...notice} />
+      {removePrice.dialog}
+      <BottomNotice notice={notice.notice} />
     </div>
   );
 }

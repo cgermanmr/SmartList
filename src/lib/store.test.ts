@@ -1042,40 +1042,6 @@ describe('toggleFavorite', () => {
   });
 });
 
-describe('restoreFavorite', () => {
-  beforeEach(() => {
-    useStore.getState().hydrate();
-    useStore.setState({ products: [{ id: 'a', name: 'Leche 1L', category: 'Lácteos', ean: '7793704000911' }, { id: 'b', name: 'Pan' }] });
-  });
-
-  it('marca con la fecha recibida y no cambia nada más del producto', () => {
-    const before = useStore.getState().products;
-    useStore.getState().restoreFavorite('a', '2026-11-01T10:00:00.000Z');
-    const after = useStore.getState().products;
-    expect(after[0]).toEqual({
-      id: 'a', name: 'Leche 1L', category: 'Lácteos', ean: '7793704000911', favoriteAt: '2026-11-01T10:00:00.000Z',
-    });
-    expect(after[1]).toBe(before[1]);
-    expect(before[0].favoriteAt).toBeUndefined();
-    expect(saved<Product[]>(PRODUCTS_KEY)[0].favoriteAt).toBe('2026-11-01T10:00:00.000Z');
-  });
-
-  it('desmarcar y deshacer devuelve la fecha original', () => {
-    useStore.getState().restoreFavorite('a', '2026-11-01T10:00:00.000Z');
-    const at = useStore.getState().products[0].favoriteAt!;
-    useStore.getState().toggleFavorite('a');
-    expect(useStore.getState().products[0].favoriteAt).toBeUndefined();
-    useStore.getState().restoreFavorite('a', at);
-    expect(useStore.getState().products[0].favoriteAt).toBe('2026-11-01T10:00:00.000Z');
-  });
-
-  it('un id inexistente no cambia nada', () => {
-    const before = useStore.getState();
-    before.restoreFavorite('z', '2026-11-01T10:00:00.000Z');
-    expect(useStore.getState()).toBe(before);
-  });
-});
-
 describe('favoriteSepa', () => {
   const EAN = '7793704000911';
   const sepa: SepaProduct = {
@@ -1373,7 +1339,7 @@ describe('visita', () => {
     });
   });
 
-  describe('deletePrice y restoreVisitPrice', () => {
+  describe('deletePrice', () => {
     beforeEach(() => {
       useStore.getState().startVisit(COTO);
       for (const id of ['p1', 'p2', 'p3']) useStore.getState().saveVisitPrice(price(id));
@@ -1400,24 +1366,6 @@ describe('visita', () => {
       const before = useStore.getState();
       useStore.getState().deletePrice('nada');
       expect(useStore.getState()).toBe(before);
-    });
-
-    it('Deshacer vuelve a poner el mismo precio en su lugar de la visita', () => {
-      const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
-      useStore.getState().deletePrice('p2');
-      useStore.getState().restoreVisitPrice(removed, 1);
-      const s = useStore.getState();
-      expect(s.visit!.priceIds).toEqual(['p1', 'p2', 'p3']);
-      expect(s.prices.find(p => p.id === 'p2')).toEqual(removed);
-    });
-
-    it('Deshacer con un índice fuera de rango lo pone al final, sin repetir', () => {
-      const removed = useStore.getState().prices.find(p => p.id === 'p3')!;
-      useStore.getState().deletePrice('p3');
-      useStore.getState().restoreVisitPrice(removed, 9);
-      useStore.getState().restoreVisitPrice(removed, 0);
-      expect(useStore.getState().visit!.priceIds).toEqual(['p1', 'p2', 'p3']);
-      expect(useStore.getState().prices.filter(p => p.id === 'p3')).toHaveLength(1);
     });
   });
 
@@ -1524,7 +1472,7 @@ describe('editProduct', () => {
   });
 });
 
-describe('editPrice y restorePrice', () => {
+describe('editPrice', () => {
   const COTO: StoreRef = { name: 'Coto', barrio: 'Caballito' };
   const DIA: StoreRef = { name: 'Día', barrio: 'Almagro' };
   const price = (id: string, amount = 100, store: StoreRef = COTO): Price =>
@@ -1563,41 +1511,61 @@ describe('editPrice y restorePrice', () => {
     useStore.getState().editPrice('nada', price('nada'));
     expect(useStore.getState()).toBe(before);
   });
+});
 
-  it('restorePrice sin visitIndex vuelve a poner el precio sin tocar la visita', () => {
-    useStore.setState(s => ({ prices: [...s.prices, price('otro', 100, DIA)] }));
-    const removed = useStore.getState().prices.find(p => p.id === 'otro')!;
-    useStore.getState().deletePrice('otro');
-    const visit = useStore.getState().visit;
-    useStore.getState().restorePrice(removed, null);
-    expect(useStore.getState().prices.find(p => p.id === 'otro')).toBe(removed);
-    expect(useStore.getState().visit).toBe(visit);
+describe('deletePurchase', () => {
+  const purchase = (id: string, date: string): Purchase => ({
+    id, date, items: [item('a', 100)], total: 100, store: 'Coto',
+  });
+  const p3 = purchase('c3', '2026-11-28T16:05:00.000Z');
+  const p2 = purchase('c2', '2026-11-20T10:00:00.000Z');
+  const p1 = purchase('c1', '2026-11-10T09:00:00.000Z');
+
+  beforeEach(() => {
+    useStore.getState().hydrate();
+    useStore.setState({
+      products: [{ id: 'a', name: 'Leche' }],
+      prices: [{ id: 'x', productId: 'a', amount: 100, date: new Date('2026-11-20T10:00:00.000Z'), barrio: NO_BARRIO, store: 'Coto' }],
+      cart: [item('a', 100)],
+      purchases: [p3, p2, p1],
+    });
+    useStore.getState().startVisit({ name: 'Coto' });
   });
 
-  it('restorePrice con visitIndex lo vuelve a poner en su lugar de la visita', () => {
-    const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
-    useStore.getState().deletePrice('p2');
-    useStore.getState().restorePrice(removed, 1);
-    expect(useStore.getState().visit!.priceIds).toEqual(['p1', 'p2', 'p3']);
-  });
-
-  it('restorePrice dos veces no lo duplica; si el id existe no hace nada', () => {
-    const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
-    useStore.getState().deletePrice('p2');
-    useStore.getState().restorePrice(removed, 1);
+  it('saca solo esa compra; productos, precios, carrito, calculadora y visita no cambian', () => {
     const before = useStore.getState();
-    useStore.getState().restorePrice(removed, 1);
-    expect(useStore.getState()).toBe(before);
-    expect(useStore.getState().prices.filter(p => p.id === 'p2')).toHaveLength(1);
+    useStore.getState().deletePurchase('c2');
+    const s = useStore.getState();
+    expect(s.purchases).toEqual([p3, p1]);
+    expect(s.purchases[0]).toBe(p3);
+    expect(s.products).toBe(before.products);
+    expect(s.prices).toBe(before.prices);
+    expect(s.cart).toBe(before.cart);
+    expect(s.calculator).toBe(before.calculator);
+    expect(s.visit).toBe(before.visit);
   });
 
-  it('restorePrice no lo pone en una visita de otro comercio', () => {
-    const removed = useStore.getState().prices.find(p => p.id === 'p2')!;
-    useStore.getState().deletePrice('p2');
-    useStore.getState().endVisit();
-    useStore.getState().startVisit(DIA);
-    useStore.getState().restorePrice(removed, 1);
-    expect(useStore.getState().visit!.priceIds).toEqual([]);
-    expect(useStore.getState().prices.some(p => p.id === 'p2')).toBe(true);
+  it('elimina en un solo cambio y se guarda', () => {
+    const listener = vi.fn();
+    const unsubscribe = useStore.subscribe(listener);
+    useStore.getState().deletePurchase('c3');
+    unsubscribe();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(saved<Purchase[]>(PURCHASES_KEY).map(p => p.id)).toEqual(['c2', 'c1']);
+  });
+
+  it('eliminar la única compra deja el historial vacío', () => {
+    useStore.setState({ purchases: [p2] });
+    useStore.getState().deletePurchase('c2');
+    expect(useStore.getState().purchases).toEqual([]);
+    expect(saved<Purchase[]>(PURCHASES_KEY)).toEqual([]);
+  });
+
+  it('con un id que no existe no cambia nada', () => {
+    const listener = vi.fn();
+    const unsubscribe = useStore.subscribe(listener);
+    useStore.getState().deletePurchase('nada');
+    unsubscribe();
+    expect(listener).not.toHaveBeenCalled();
   });
 });

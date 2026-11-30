@@ -56,8 +56,6 @@ export interface AppState {
   deleteStore: (key: string) => boolean;
   /** Marca (favoriteAt = ahora) o desmarca (sin el campo) un producto propio (spec 37) */
   toggleFavorite: (id: string) => void;
-  /** Vuelve a marcar el producto con esa fecha (Deshacer, spec 39); no hace nada si el producto no existe */
-  restoreFavorite: (id: string, favoriteAt: string) => void;
   /**
    * Marca como favorito el producto propio con ese EAN o, si no hay, lo crea marcado con productFromSepa, en un solo
    * cambio (spec 37). No toca el carrito ni los precios. Devuelve el producto propio
@@ -72,11 +70,6 @@ export interface AppState {
    * no existe, nada
    */
   editPrice: (priceId: string, price: Price) => void;
-  /**
-   * Vuelve a poner un precio borrado (Deshacer); con visitIndex, también en esa posición de la visita en curso si es de
-   * su comercio. Si el id ya existe, nada
-   */
-  restorePrice: (price: Price, visitIndex: number | null) => void;
   /** Empieza una visita en ese comercio; en el mismo comercio (storeKey) sigue la que está (spec 41) */
   startVisit: (store: StoreRef) => void;
   /** Termina la visita; los precios guardados quedan */
@@ -86,8 +79,6 @@ export interface AppState {
    * (sin repetir), en un solo cambio (spec 41)
    */
   saveVisitPrice: (price: Price, replaceId?: string) => void;
-  /** Vuelve a poner un precio borrado de la visita (Deshacer): restorePrice con su posición */
-  restoreVisitPrice: (price: Price, index: number) => void;
   /** Un producto, un comercio: si ya está suma 1; si el ítem nuevo trae comercio, pasa a ese comercio y precio */
   addToCart: (item: CartItem) => void;
   /**
@@ -122,6 +113,8 @@ export interface AppState {
    */
   loadSharedCart: (load: SharedLoad, merge: boolean) => void;
   savePurchase: (purchase: Purchase) => void;
+  /** Saca la compra en un solo cambio (spec 43); si no existe, nada. Los precios que registró quedan */
+  deletePurchase: (id: string) => void;
   saveCalculator: (state: CalculatorState) => void;
   resetCalculator: () => void;
   /** null quita la ubicación y vuelve el radio a 3 km */
@@ -246,11 +239,6 @@ export const useStore = create<AppState>()((set, get) => ({
     }));
   },
 
-  restoreFavorite: (id, favoriteAt) => {
-    if (!get().products.some(p => p.id === id)) return;
-    set(s => ({ products: s.products.map(p => p.id === id ? { ...p, favoriteAt } : p) }));
-  },
-
   favoriteSepa: sepa => {
     const ean = toGtin13(sepa.ean) ?? sepa.ean;
     const own = get().products.find(p => p.ean === ean);
@@ -291,19 +279,6 @@ export const useStore = create<AppState>()((set, get) => ({
     set({ prices: s.prices.map(p => p === current ? edited : p), visit });
   },
 
-  restorePrice: (price, visitIndex) => {
-    const s = get();
-    if (s.prices.some(p => p.id === price.id)) return;
-    let visit = s.visit;
-    if (visitIndex !== null && visit && !visit.priceIds.includes(price.id)
-      && storeKey(priceStoreRef(price)) === storeKey(visit.store)) {
-      const priceIds = [...visit.priceIds];
-      priceIds.splice(Math.max(0, Math.min(visitIndex, priceIds.length)), 0, price.id);
-      visit = { ...visit, priceIds };
-    }
-    set({ prices: [...s.prices, price], visit });
-  },
-
   // ── Visita a un comercio (spec 41) ────────────────────────
   startVisit: store => {
     const current = get().visit;
@@ -326,8 +301,6 @@ export const useStore = create<AppState>()((set, get) => ({
       : s.visit;
     return { prices, visit };
   }),
-
-  restoreVisitPrice: (price, index) => get().restorePrice(price, index),
 
   // ── Carrito ───────────────────────────────────────────────
   addToCart: item => set(s => {
@@ -444,6 +417,11 @@ export const useStore = create<AppState>()((set, get) => ({
 
   // ── Compras ───────────────────────────────────────────────
   savePurchase: purchase => set(s => ({ purchases: [purchase, ...s.purchases] })), // más reciente primero
+
+  deletePurchase: id => {
+    const purchases = get().purchases;
+    if (purchases.some(p => p.id === id)) set({ purchases: purchases.filter(p => p.id !== id) });
+  },
 
   // ── Calculadora ───────────────────────────────────────────
   saveCalculator: state => set({ calculator: state }),

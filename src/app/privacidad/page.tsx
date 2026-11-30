@@ -106,6 +106,9 @@ export default function PrivacyPage() {
           Eliminar un producto borra sus precios y su foto, también en tus otros dispositivos si tenés cuenta.
         </p>
         <p>
+          Podés eliminar una compra desde Historial; los precios que registró quedan.
+        </p>
+        <p>
           En <Link href="/cuenta" className="font-semibold text-primary-700 underline underline-offset-2">Cuenta</Link>,
           {' '}<strong>Borrar mi cuenta</strong> elimina tu cuenta y todos tus datos guardados, fotos incluidas, en todos
           tus dispositivos, y te saca de tu grupo. No se puede deshacer. Cerrar sesión borra los datos y las fotos de este teléfono; siguen en
