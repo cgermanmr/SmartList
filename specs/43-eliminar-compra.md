@@ -1,6 +1,6 @@
 # SPEC 43 — Eliminar una compra y confirmar los borrados
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** [SPEC 02](02-boton-repetir-historial.md), [SPEC 03](03-panel-gasto-mensual.md), [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 33](33-eliminar-producto.md), [SPEC 39](39-pagina-de-favoritos.md), [SPEC 40](40-mis-aportes-y-editar-comercios.md), [SPEC 41](41-cargar-en-un-comercio.md), [SPEC 42](42-editar-productos-y-precios.md)
 > **Fecha:** 2026-11-29 (ampliada el 2026-11-30: confirmación en lugar de Deshacer)
 > **Objetivo:** Eliminar desde Historial una compra entera, sin tocar los precios que registró, y pedir confirmación en
