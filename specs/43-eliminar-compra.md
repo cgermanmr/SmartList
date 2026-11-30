@@ -1,7 +1,7 @@
 # SPEC 43 — Eliminar una compra del historial
 
-> **Estado:** Borrador
-> **Depende de:** [SPEC 02](02-boton-repetir-historial.md), [SPEC 03](03-panel-gasto-mensual.md), [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 33](33-eliminar-producto.md)
+> **Estado:** Aprobado
+> **Depende de:** [SPEC 02](02-boton-repetir-historial.md), [SPEC 03](03-panel-gasto-mensual.md), [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 33](33-eliminar-producto.md), [SPEC 40](40-mis-aportes-y-editar-comercios.md), [SPEC 42](42-editar-productos-y-precios.md)
 > **Fecha:** 2026-11-29
 > **Objetivo:** Eliminar desde Historial una compra entera, con un aviso que permite deshacerlo durante 5 segundos, sin tocar los precios que registró.
 
@@ -11,15 +11,15 @@ El historial no deja borrar nada. Una compra registrada por error, dos veces o e
 siempre. Cuenta en el gasto del mes (spec 03) y bloquea **Eliminar producto** (spec 33) y **Eliminar** comercio
 (spec 40).
 
-El número 42 queda para *Editar productos y precios*, que las specs 40 y 41, `CLAUDE.md` y `docs/` ya nombran así.
+El número 42 quedó para *Editar productos y precios*, ya implementada: esta spec reusa su aviso con Deshacer.
 
 ## Alcance
 
 **Incluye:**
 
 - **Eliminar compra** en el pie de la compra expandida de `/purchases`, al lado de **Compartir por WhatsApp**.
-- Se borra al tocar, sin confirmación. Aparece el aviso fijo abajo "Compra del dd/mm/aaaa eliminada" con **Deshacer**
-  durante 5 s.
+- Se borra al tocar, sin confirmación. Aparece el aviso fijo abajo "Compra del dd/mm/aaaa hh:mm eliminada" con
+  **Deshacer** durante 5 s.
 - **Deshacer** vuelve a poner la compra en su lugar, expandida.
 - Los precios que registró la compra al pagarla **quedan** en el historial de precios.
 - Con cuenta, la compra se elimina en todos los dispositivos (sincronización de la spec 21, sin cambios en el motor).
@@ -46,15 +46,16 @@ El número 42 queda para *Editar productos y precios*, que las specs 40 y 41, `C
 
 ### El aviso y Deshacer
 
-- Aviso fijo abajo, por encima de la barra inferior, con el mismo aspecto que el de Favoritos (spec 39): texto
-  "Compra del 28/10/2026 eliminada" (fecha local de la compra, `dd/mm/aaaa`) y el botón **Deshacer** (`accent-400`,
-  44 px, `pointer-events-auto`). `role="status"`.
+- El aviso es el de las specs 40 y 42: `useNotice(heading)` y `BottomNotice` de `src/components/BottomNotice.tsx`, sin
+  cambios en el componente. Texto "Compra del 28/10/2026 16:05 eliminada" (fecha y hora locales de la compra con
+  `formatDateTime`, las mismas del encabezado: dos compras del mismo día no se confunden) y el botón **Deshacer**.
 - Dura **5 s**. Un aviso a la vez: eliminar otra compra lo reemplaza, y la eliminación anterior queda firme.
-- Al ocultarse la página con `<Activity>` el aviso se quita: la eliminación queda firme.
+- Al ocultarse la página con `<Activity>` el aviso se quita (lo hace `useNotice`): la eliminación queda firme.
 - **Deshacer** llama a `restorePurchase(purchase)`: la compra vuelve en su lugar (orden por fecha, la más reciente
   primero, como la deja `mergeRemote`) y **expandida**. Si ya existe una compra con ese `id`, no hace nada.
 - **Foco:** al eliminar, el foco pasa a **Deshacer**. Al deshacer, vuelve a **Eliminar compra** de la compra restaurada.
-  Si el aviso se va con el foco en **Deshacer**, el foco pasa al `<h1>` de la página.
+  Si el aviso se va con el foco en **Deshacer**, el foco pasa al `<h1>` de la página ("Historial de Compras", que suma
+  `ref` y `tabIndex={-1}` sin contorno de foco, como el de Mis aportes).
 
 ### Qué cambia en otras pantallas
 
@@ -94,23 +95,32 @@ restorePurchase: (purchase: Purchase) => void;
 Pie de la compra expandida (hoy: total y **Compartir por WhatsApp**):
 
 ```
+Celular (en columna):
+
 ┌──────────────────────────────────────────────┐
 │ ...ítems de la compra...                     │
 ├──────────────────────────────────────────────┤
 │                         Total: $12.345,00    │
 │ [WhatsApp] Compartir por WhatsApp            │
-│ [x] Eliminar compra                          │
+│ [Trash2]   Eliminar compra                   │
 └──────────────────────────────────────────────┘
 
-  ┌────────────────────────────────────────────┐
-  │ Compra del 28/10/2026 eliminada   Deshacer │
-  └────────────────────────────────────────────┘
+Desde sm (una fila):
+
+│ [WhatsApp] Compartir  [Trash2] Eliminar compra        Total: $12.345,00 │
+└─────────────────────────────────────────────────────────────────────────┘
+
+  ┌──────────────────────────────────────────────────┐
+  │ Compra del 28/10/2026 16:05 eliminada   Deshacer │
+  └──────────────────────────────────────────────────┘
 ```
 
-- **Eliminar compra**: 44 px, texto rojo (`text-red-700`) sobre blanco con borde, ícono `Trash2` con `aria-hidden`.
-  Separado de **Compartir** y de **Repetir**, que son de uso frecuente.
+- **Eliminar compra**: el mismo estilo que **Eliminar producto** (`DeleteProduct`, spec 33): botón de 44 px con borde,
+  fondo blanco, ícono `Trash2` (`aria-hidden`) y texto en rojo. Lejos de **Repetir**, que está en el encabezado.
+- **Pie:** en el celular, en columna: total, **Compartir por WhatsApp** y **Eliminar compra**. Desde `sm`, una fila:
+  **Compartir** y **Eliminar compra** juntos a la izquierda y el total a la derecha.
 - `aria-label="Eliminar compra del 28/10/2026 16:05"` (fecha y hora, por si hay dos el mismo día).
-- A 320 px el pie va en columna y el aviso parte el texto sin empujar a **Deshacer**.
+- A 320 px el aviso parte el texto sin empujar a **Deshacer** (ya lo hace `BottomNotice`).
 - Diseño con `/frontend-design` y `/ui-ux-pro-max` al implementar.
 
 ## Plan de implementación
@@ -123,8 +133,9 @@ Pie de la compra expandida (hoy: total y **Compartir por WhatsApp**):
    `purchases` con `deleted: true`; restaurarla encola la compra otra vez; un producto borrado en otro dispositivo que solo
    usaba esa compra no se restaura después de eliminarla.
    **Verificar:** `npm test`.
-3. **Historial:** en `src/app/purchases/page.tsx`, el botón **Eliminar compra** en el pie de la compra expandida, el aviso
-   con **Deshacer** (5 s, uno a la vez, quitado con `<Activity>`), la compra restaurada expandida y el manejo del foco.
+3. **Historial:** en `src/app/purchases/page.tsx`, el botón **Eliminar compra** en el pie de la compra expandida (estilo
+   de `DeleteProduct`, pie en columna y en fila desde `sm`), `useNotice(heading)` y `BottomNotice` con **Deshacer**, el
+   `<h1>` con `ref` y `tabIndex={-1}`, la compra restaurada expandida y el foco en su **Eliminar compra**.
    **Verificar:** eliminar y deshacer; eliminar dos seguidas (la primera queda firme); eliminar la única compra; navegar a
    otra pestaña con el aviso abierto y volver; teclado de punta a punta.
 4. **Docs:** `CLAUDE.md` (Historial de compras, Estado Actual), `/privacidad` (en *Cómo borrar tus datos*: "Podés
@@ -136,8 +147,8 @@ que desaparece en el otro; eliminarla y deshacer después de que subió, y ver q
 
 ## Criterios de aceptación
 
-- [ ] **Eliminar compra** en una compra expandida la saca de la lista y muestra "Compra del dd/mm/aaaa eliminada" con
-      **Deshacer**.
+- [ ] **Eliminar compra** en una compra expandida la saca de la lista y muestra "Compra del dd/mm/aaaa hh:mm eliminada"
+      con **Deshacer**.
 - [ ] Después de eliminar, el historial de precios del producto conserva el precio que registró esa compra.
 - [ ] Productos, carrito, calculadora y las demás compras no cambian.
 - [ ] **Deshacer** dentro de los 5 s la vuelve a poner en su lugar, expandida, y el foco queda en su **Eliminar compra**.
@@ -148,14 +159,17 @@ que desaparece en el otro; eliminarla y deshacer después de que subió, y ver q
 - [ ] La tarjeta del gasto del mes y `/gastos` dejan de contarla.
 - [ ] Un producto cuya única compra era esa pasa a poder eliminarse en su detalle (si no tiene código de barras).
 - [ ] Con cuenta, la compra desaparece en el otro dispositivo; si se deshizo después de subir, vuelve en los dos.
-- [ ] Teclado y lector de pantalla: el foco pasa a **Deshacer** al eliminar y el aviso se anuncia.
+- [ ] Teclado y lector de pantalla: el foco pasa a **Deshacer** al eliminar y el aviso se anuncia; si el aviso se va con
+      el foco en **Deshacer**, queda en el `<h1>`.
+- [ ] El pie va en columna en el celular y en una fila desde `sm` (Compartir y Eliminar a la izquierda, total a la
+      derecha).
 - [ ] 320 y 375 px sin scroll horizontal; `npm run lint`, `npm test` y `npm run build` sin errores ni warnings.
 
 ## Decisiones
 
 - **Los precios quedan** (elegido por el usuario). Un precio no guarda de qué compra salió, y buscarlos por producto,
   monto, comercio y hora podría borrar uno cargado a mano en ese momento. Los precios son lo que se vio en la góndola,
-  aunque la compra no valga. Si un precio está mal, se corrige en el detalle (o con la spec 42). Descartado: borrarlos
+  aunque la compra no valga. Si un precio está mal, se edita o se borra suelto (spec 42). Descartado: borrarlos
   también, o una casilla en la confirmación.
 - **Una compra entera** (elegido por el usuario). Descartado: quitar ítems sueltos (recalcula total, gastos y lo
   compartido) y borrar todo el historial.
@@ -169,6 +183,14 @@ que desaparece en el otro; eliminarla y deshacer después de que subió, y ver q
 - **Vuelve expandida:** es como estaba al eliminarla, y el foco tiene dónde volver.
 - **En el pie de la compra expandida** y no al lado de **Repetir**: el encabezado ya tiene dos botones, y eliminar viendo
   los ítems evita borrar la compra equivocada.
+- **El aviso de las specs 40 y 42** (`useNotice` y `BottomNotice`) y no uno propio: ya tiene los 5 s, un aviso a la vez,
+  el cierre con `<Activity>` y el foco al `<h1>`. Descartado: copiar el de Favoritos (spec 39).
+- **Fecha y hora en el aviso** (elegido por el usuario): como el encabezado de la compra y el `aria-label` del botón; dos
+  compras del mismo día no se confunden. Descartado: solo la fecha.
+- **Botón como Eliminar producto** (elegido por el usuario): con borde, `Trash2` y texto en rojo, como en la spec 33.
+  Descartado: solo ícono gris (`ROW_DELETE_BUTTON` de Mis aportes), que se pierde en un pie con texto.
+- **Junto a Compartir desde `sm`** (elegido por el usuario): el pie sigue siendo una fila. Descartado: una fila aparte
+  debajo, que suma alto a cada compra expandida.
 - **Número 43** (elegido por el usuario): las referencias a la spec 42 (*Editar productos y precios*) siguen valiendo.
 
 ## Riesgos
