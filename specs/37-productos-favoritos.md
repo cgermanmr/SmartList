@@ -1,6 +1,6 @@
 # SPEC 37 — Productos favoritos
 
-> **Estado:** Aprobada
+> **Estado:** Implementada
 > **Depende de:** [SPEC 18](18-agregar-al-carrito-sin-alta.md), [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 24](24-comercios-cercanos-en-el-lector.md), [SPEC 29](29-buscador-fijo-en-buscar.md), [SPEC 36](36-vinculo-solo-en-productos-a-mano.md)
 > **Fecha:** 2026-11-27
 > **Objetivo:** Marcar productos como favoritos con una estrella y tenerlos arriba en Buscar, con un botón para pasar al carrito los que faltan.

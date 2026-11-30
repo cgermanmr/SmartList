@@ -1,6 +1,6 @@
 # SPEC 21 — Cuenta y sincronización
 
-> **Estado:** Aprobada
+> **Estado:** Implementada
 > **Depende de:** [SPEC 06](06-migracion-nextjs-vercel.md), [SPEC 08](08-base-sepa-supabase.md)
 > **Fecha:** 2026-11-17
 > **Objetivo:** Iniciar sesión con Google o con un link por mail y guardar en la base todo lo que cada uno carga, para tenerlo en cualquier teléfono; sin sesión, la app sigue funcionando como hoy.
