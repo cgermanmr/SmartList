@@ -2,10 +2,11 @@
 
 El Changuito es una lista de precios **personal/familiar**: registrar lo que se paga, comparar compras de una
 fecha a otra, ver cómo suben los precios y cuánto se gasta. Esta carpeta reúne lo que **todavía no existe**
-en la app: features analizados, roadmap por fases e ideas sueltas.
+en la app (features analizados, roadmap por fases e ideas sueltas) y el detalle de lo que ya existe.
 
-> El estado actual de la app (arquitectura, funcionalidades implementadas, convenciones) está en
-> [`CLAUDE.md`](../CLAUDE.md) y en el [`README.md`](../README.md) de la raíz.
+> El estado actual de la app está en el [`CLAUDE.md`](../CLAUDE.md) de la raíz (lo general: arquitectura,
+> convenciones, despliegue), en los archivos de detalle de esta carpeta (tabla de abajo) y en el
+> [`README.md`](../README.md) de la raíz.
 
 ## Contenido
 
@@ -15,6 +16,10 @@ en la app: features analizados, roadmap por fases e ideas sueltas.
 | [`roadmap.md`](roadmap.md) | Fases técnicas del proyecto (backend, móvil, microservicios) |
 | [`pruebas-pendientes.md`](pruebas-pendientes.md) | Pruebas a mano de lo implementado que todavía no se verificó |
 | [`ideas.md`](ideas.md) | Bandeja de ideas sin analizar; cuando una madura, pasa a `features/` |
+| [`funcionalidades.md`](funcionalidades.md) | Estado actual: qué hace hoy cada pantalla y la lista de lo implementado |
+| [`arquitectura.md`](arquitectura.md) | Estado actual: cada subsistema spec por spec y los modelos de datos |
+| [`estructura.md`](estructura.md) | Estado actual: qué hay en cada carpeta y archivo |
+| [`solucion-de-problemas.md`](solucion-de-problemas.md) | Problemas conocidos de la app y su solución |
 
 ## Features priorizados
 
@@ -50,7 +55,7 @@ Piezas que no son features en sí, pero que varios features necesitan. Conviene 
 1. Si es solo una idea, anotarla en [`ideas.md`](ideas.md).
 2. Cuando se analiza, crear `features/NN-nombre-corto.md` con la plantilla de abajo y sumarlo a la tabla.
 3. Al implementarlo, actualizar el **Estado** acá y en el archivo del feature, y reflejar lo nuevo en
-   `CLAUDE.md` (sección *Funcionalidades*).
+   [`funcionalidades.md`](funcionalidades.md) (la pantalla y *Estado actual*).
 
 ### Plantilla
 

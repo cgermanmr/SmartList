@@ -6,7 +6,7 @@ Fases del proyecto. Los features concretos de producto están en [`features/`](f
 ## Fase 1 — Frontend Next.js con localStorage (actual)
 
 App funcional sin backend, publicada en Vercel con CI en GitHub Actions
-([SPEC 06](../specs/06-migracion-nextjs-vercel.md); antes era Angular 19). Ver *Estado Actual* en [`CLAUDE.md`](../CLAUDE.md).
+([SPEC 06](../specs/06-migracion-nextjs-vercel.md); antes era Angular 19). Ver *Estado actual* en [`funcionalidades.md`](funcionalidades.md).
 
 Pendiente dentro de la fase:
 - Service worker / modo offline
