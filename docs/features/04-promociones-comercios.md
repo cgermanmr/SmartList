@@ -1,7 +1,11 @@
 # 04 — Promociones y productos de comercios de cercanía
 
-- **Estado:** Idea
+- **Estado:** Reemplazado por [09 — El Changuito para comercios](09-el-changuito-para-comercios.md)
 - **Fase:** 2–3 (requiere backend)
+
+> **11/12/2026:** este feature queda absorbido por el [feature 09](09-el-changuito-para-comercios.md), que suma
+> stock, vencimientos, la comparación con la zona, el filtro automático de fotos y la suscripción, y ordena las specs
+> 44 a 52. Lo que sigue queda como referencia.
 
 ## Problema
 

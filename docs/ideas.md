@@ -36,7 +36,7 @@ enlazan acá con `→ spec NN` y se borran de la bandeja cuando la spec se imple
   - en la UI, una tercera fuente junto al SEPA: "Informado por vecinos · validado · hace 2 días".
 
   Contexto en [08 — Consulta y aportes](features/08-consulta-y-aportes.md).
-- Cupones y promociones (ver [04 — Promociones](features/04-promociones-comercios.md))
+- Cupones y promociones (ver [09 — El Changuito para comercios](features/09-el-changuito-para-comercios.md))
 - Recomendaciones personalizadas
 - Billeteras digitales / pagos integrados
 - Chat con comerciantes

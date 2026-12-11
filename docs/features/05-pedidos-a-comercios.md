@@ -10,7 +10,7 @@ adherido para que le preparen el pedido y pasar solo a retirarlo (o recibirlo).
 
 ## Qué existe hoy
 
-Nada. Depende de las listas compartibles (03) y de los comercios adheridos (04).
+Nada. Depende de las listas compartibles (03) y de los comercios adheridos ([09](09-el-changuito-para-comercios.md)).
 
 ## Alcance MVP
 
@@ -70,7 +70,7 @@ interface OrderItem {
 ## Dependencias
 
 - Lista de compras (feature 03).
-- Comercios adheridos y push (feature 04).
+- Comercios adheridos y push ([feature 09](09-el-changuito-para-comercios.md), que reemplaza al 04).
 - Backend + autenticación con roles.
 
 ## Preguntas abiertas

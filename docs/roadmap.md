@@ -36,7 +36,8 @@ Pendiente dentro de la fase:
 - Analytics: búsquedas, reportes de precios, estadísticas de uso
 - Comunidad: calificaciones de comercios, comentarios en precios, reputación de usuarios
 - Habilita: [03 — Lista compartida](features/03-lista-compartida.md),
-  [04 — Promociones de comercios](features/04-promociones-comercios.md)
+  [09 — El Changuito para comercios](features/09-el-changuito-para-comercios.md) (reemplaza al 04): la app del
+  comerciante es un área aparte (`/comercio`, con su propio manifest) dentro del mismo proyecto y la misma base
 
 ## Fase 3 — React Native (iOS + Android)
 

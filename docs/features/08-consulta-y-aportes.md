@@ -139,6 +139,8 @@ El comercio, en los tres casos:
 ## Preguntas abiertas
 
 - ¿Qué servicio de moderación se usa? Hay que comparar el costo por imagen y fijar un límite de subidas por día.
+  Analizado para las fotos de los comercios en el [feature 09](09-el-changuito-para-comercios.md) (spec 45):
+  omni-moderation de OpenAI más Claude con visión.
 - Sin cuenta, ¿se puede sacar la foto (solo en el teléfono) o se pide cuenta?
 - Términos de uso con la licencia de las fotos, para poder publicarlas, y texto nuevo en `/privacidad`.
 - Botón "Denunciar foto" en las fotos públicas.
