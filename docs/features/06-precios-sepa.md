@@ -161,7 +161,7 @@ El historial de precios SEPA (criterio propuesto después de medir la base en la
      (500 MB); sí entra el agregado vigente más una foto **semanal** (o solo de los EAN que los usuarios tengan
      vinculados).
 3. **Archivar** un snapshot semanal agregado: el portal no guarda historial y es lo que habilitaría comparar la
-   inflación propia contra la de las cadenas ([SPEC 04](../../specs/04-inflacion-personal.md)).
+   inflación propia contra la de las cadenas ([SPEC 04](../../specs/04-inflacion-personal.md), no aprobada).
 
 ## Alcance MVP
 

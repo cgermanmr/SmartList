@@ -7,8 +7,10 @@ enlazan acá con `→ spec NN` y se borran de la bandeja cuando la spec se imple
 ## Análisis de gastos
 
 - **Inflación personal**: variación de la canasta propia entre compras o entre meses (mismos productos, mismas
-  cantidades), para comparar contra la inflación oficial. → [spec 04](../specs/04-inflacion-personal.md)
-- Exportar historial de compras y precios a CSV. → [spec 05](../specs/05-exportar-csv.md)
+  cantidades), para comparar contra la inflación oficial.
+  → [spec 04](../specs/04-inflacion-personal.md), no aprobada (11/12/2026)
+- Exportar historial de compras y precios a CSV.
+  → [spec 05](../specs/05-exportar-csv.md), no aprobada (11/12/2026)
 
 ## Productos y precios
 

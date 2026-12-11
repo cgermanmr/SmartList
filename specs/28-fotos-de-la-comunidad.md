@@ -1,9 +1,18 @@
 # SPEC 28 — Fotos de la comunidad
 
-> **Estado:** Postergada (24/11/2026, ver [Por qué se posterga](#por-qué-se-posterga))
+> **Estado:** No aprobada (11/12/2026, ver [Por qué no se aprueba](#por-qué-no-se-aprueba); antes, postergada el 24/11/2026)
 > **Depende de:** [SPEC 17](17-imagenes-de-productos.md), [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 27](27-fotos-propias.md)
 > **Fecha:** 2026-11-24
 > **Objetivo:** Que el autor de una foto propia de un producto con código de barras pueda compartirla, que alguien con rol de administrador la apruebe o la rechace a mano y que las aprobadas se muestren a todos los usuarios antes que la imagen del catálogo.
+
+## Por qué no se aprueba
+
+Decidido el 11/12/2026, sin implementar nada: publicar fotos subidas por los usuarios trae riesgos que no compensa lo
+que aporta. Una foto puede no corresponder al producto (y confundir a todos los que lo buscan) o ser obscena u
+ofensiva, y la app quedaría mostrándola hasta que alguien la revise y la saque. La foto propia
+([spec 27](27-fotos-propias.md)) sigue privada: "Solo la ves vos".
+
+Lo que sigue (por qué se postergó y la revisión pendiente) queda como referencia.
 
 ## Por qué se posterga
 

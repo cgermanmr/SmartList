@@ -26,7 +26,7 @@ Nada. No hay usuarios, roles, comercios como entidad ni notificaciones.
 ## Fotos
 
 Las fotos que ven otras personas empiezan por los comercios, no por los vecinos (decidido el 24/11/2026; motivos en la
-[spec 28](../../specs/28-fotos-de-la-comunidad.md), postergada):
+[spec 28](../../specs/28-fotos-de-la-comunidad.md), no aprobada):
 
 - La foto propia de un vecino ([spec 27](../../specs/27-fotos-propias.md)) sigue privada: "Solo la ves vos".
 - La foto del comercio se muestra en su producto o su promoción; **no reemplaza** la imagen del catálogo para todos.

@@ -1,6 +1,6 @@
 # SPEC 04 — Inflación personal
 
-> **Estado:** Borrador
+> **Estado:** No aprobada (11/12/2026, ver [Por qué no se aprueba](#por-qué-no-se-aprueba))
 > **Depende de:** [SPEC 03 — Panel de gasto mensual](03-panel-gasto-mensual.md)
 > **Fecha:** 2026-10-28
 > **Objetivo:** Agregar a `/gastos` una sección que calcule cuánto subió (o bajó) la canasta propia entre el mes elegido y el mes anterior con compras, usando los precios realmente pagados.
@@ -8,6 +8,12 @@
 > **Nota (2026-10-28):** escrita para la versión Angular. Desde la [SPEC 06](06-migracion-nextjs-vercel.md) la app es Next.js: las páginas están en `src/app/<ruta>/page.tsx`, la lógica de datos en `src/lib/store.ts` (Zustand) y el formato en `src/lib/format.ts`. Adaptar rutas de archivos y sintaxis de templates al implementarla.
 
 Origen: [`docs/ideas.md`](../docs/ideas.md) → *Análisis de gastos* → "Inflación personal".
+
+## Por qué no se aprueba
+
+Decidido el 11/12/2026, sin implementar nada: hoy no aporta valor suficiente frente a lo que ya da el panel de gasto
+mensual (spec 03) y el historial de precios de cada producto. Queda como referencia por si se retoma más adelante; en
+ese caso, adaptarla antes a Next.js (ver la nota de arriba).
 
 ## Por qué existe esta spec
 

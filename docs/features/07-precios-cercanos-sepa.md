@@ -71,7 +71,7 @@ Sin spec todavía:
     contra el SEPA en cualquier fecha de su historial.
   - La comparación de las compras con precios SEPA depende de que estén en Supabase (Fase 2) y tengan EAN
     (spec 10). Habilitaría comparar la inflación propia contra la de las cadenas
-    ([SPEC 04](../../specs/04-inflacion-personal.md)).
+    ([SPEC 04](../../specs/04-inflacion-personal.md), no aprobada).
 
 ### Historial de precios SEPA: mediciones (movidas del feature 06)
 
