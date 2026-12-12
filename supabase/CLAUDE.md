@@ -56,7 +56,8 @@ completo, reglas y números medidos en la [SPEC 08](../specs/08-base-sepa-supaba
   `merchant_invite_preview` (también `anon`), `join_merchant_store` (hasta 10 integrantes),
   `regenerate_merchant_invite`, `remove_merchant_member` (también cambia el link), `leave_merchant_store` y
   `set_merchant_nickname`. Del admin (fallan con "No tenés acceso" sin el rol): `admin_merchant_stores`,
-  `admin_merchant_changes`, `admin_set_merchant_status`, `admin_assign_merchant_owner`,
+  `admin_merchant_changes`, `admin_set_merchant_status` (aprobar una solicitud exige la `version` de los datos que
+  devuelve `admin_merchant_stores`, hash de `merchant_data_version`), `admin_assign_merchant_owner`,
   `admin_review_merchant_change` y `admin_delete_merchant_store` (baja definitiva, solo desde `baja`)
 - **Rol admin** (spec 44): `is_admin()` lee `auth.jwt()->'app_metadata'->>'role' = 'admin'`. Se pone por SQL (el
   usuario no puede cambiar su `app_metadata`), y la persona tiene que cerrar sesión y volver a entrar para que el

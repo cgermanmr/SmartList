@@ -1,6 +1,6 @@
 # SPEC 44 — Cuenta de comercio, local y equipo
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 22](22-grupos-y-precios-compartidos.md), [SPEC 32](32-identificar-version-dev.md), [SPEC 35](35-direccion-y-punto-del-comercio.md)
 > **Fecha:** 2026-12-11
 > **Objetivo:** Que un comerciante solicite el alta de su local desde un área `/comercio` instalable como otra app,
@@ -325,9 +325,9 @@ Del admin (`authenticated`, con `is_admin()`):
 | Función | Qué hace |
 |---|---|
 | `is_admin()` | `true` si el JWT trae `app_metadata.role = 'admin'` |
-| `admin_merchant_stores()` | Todos los comercios con sus datos, el mail del dueño (o vacío), integrantes y la cantidad de cambios sin revisar |
+| `admin_merchant_stores()` | Todos los comercios con sus datos, su `version` (hash de los datos, `merchant_data_version`), el mail del dueño (o vacío), integrantes y la cantidad de cambios sin revisar |
 | `admin_merchant_changes()` | Cambios sin `reviewed_at`, con el nombre del comercio y el mail de quien cambió |
-| `admin_set_merchant_status(store_id, status, reason)` | Aprobar, rechazar (motivo obligatorio), suspender (motivo obligatorio) o reactivar, con las transiciones de la tabla de estados; reactivar desde `baja` exige dueño |
+| `admin_set_merchant_status(store_id, status, reason, version)` | Aprobar, rechazar (motivo obligatorio), suspender (motivo obligatorio) o reactivar, con las transiciones de la tabla de estados; reactivar desde `baja` exige dueño. Aprobar una solicitud exige la `version` de los datos que vio el admin: si no coincide, "Los datos del comercio cambiaron desde que abriste la página. Revisalos de nuevo antes de aprobar." (migración `20261212000000_comercios_aprobar_version.sql`) |
 | `admin_assign_merchant_owner(store_id, user_id, email)` | Un comercio en `baja` sin dueño: promueve a un integrante (`user_id`) o suma como dueño a la cuenta del `email` si no está en otro comercio |
 | `admin_review_merchant_change(change_id)` | Marca el cambio como revisado |
 | `admin_delete_merchant_store(store_id)` | Baja definitiva, solo desde `baja` |
@@ -546,6 +546,7 @@ export interface MyMerchantStore extends Omit<MerchantStoreData, 'phone' | 'cuit
 | Un link de invitación filtrado suma a desconocidos al equipo | Límite de 10, el dueño ve el equipo, saca integrantes y regenera el link. En esta spec el equipo todavía no publica nada |
 | El trigger de la baja choca con el borrado en cascada de un comercio | El trigger verifica que el comercio todavía exista antes de actuar; probado en el paso 2 con cancelar y con la baja definitiva |
 | Un comercio en `baja` sin dueño queda para siempre si nadie escribe | Aparece en Comercios de `/admin` con "Cuenta del dueño borrada": el admin decide la baja definitiva |
+| El dueño edita la solicitud mientras el admin la revisa y el admin aprueba datos que no vio (los cambios en `solicitado` no se registran) | Encontrado por la revisión de seguridad después de implementar: Aprobar manda la versión de los datos que se vieron y la base rechaza si cambiaron; `/admin` recarga y muestra los datos nuevos |
 | Las Redirect URLs de Auth no aceptan `/comercio` o `/comercio/unirse` | Verificar en `supabase/config.toml` que las de producción, `dev` y local terminen en `/**`; ajustar con `config push` si no |
 
 ## Qué **no** entra en esta spec

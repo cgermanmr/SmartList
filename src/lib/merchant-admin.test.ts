@@ -4,7 +4,7 @@ import { adminActions, adminSections, AdminStore, changedFields, isAdminUser, va
 function store(overrides: Partial<AdminStore>): AdminStore {
   return {
     id: 's', name: 'Don Pepe', rubro: 'almacen', address: 'Av. Rivadavia 5100', barrio: null, lat: -34.6, lng: -58.4,
-    phone: '1145678901', cuit: null, status: 'activo', statusReason: null, requestedAt: '2026-12-10T10:00:00Z',
+    phone: '1145678901', cuit: null, version: 'v1', status: 'activo', statusReason: null, requestedAt: '2026-12-10T10:00:00Z',
     approvedAt: null, statusChangedAt: '2026-12-10T10:00:00Z', ownerEmail: 'a@x.com',
     members: [{ userId: 'u1', nickname: 'Pepe', role: 'owner', joinedAt: '2026-12-10T10:00:00Z' }], pendingChanges: 0,
     ...overrides,

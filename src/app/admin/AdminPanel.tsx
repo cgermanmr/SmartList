@@ -151,7 +151,7 @@ function StoreCard({ store, onDone }: { store: AdminStore; onDone: () => Promise
       {actions.length > 0 && !pending && (
         <div className="mt-4 flex flex-wrap gap-2">
           {actions.includes('approve') && (
-            <button type="button" disabled={busy !== null} onClick={() => void run('approve', () => setMerchantStatus(store.id, 'activo'))} className="btn-primary">
+            <button type="button" disabled={busy !== null} onClick={() => void run('approve', () => setMerchantStatus(store.id, 'activo', { version: store.version }))} className="btn-primary">
               {busy === 'approve' ? 'Aprobando…' : 'Aprobar'}
             </button>
           )}
@@ -184,7 +184,7 @@ function StoreCard({ store, onDone }: { store: AdminStore; onDone: () => Promise
           submitLabel={pending === 'reject' ? 'Rechazar' : 'Suspender'}
           busy={busy !== null}
           onCancel={() => { setPending(null); setError(null); }}
-          onSubmit={reason => void run(pending, () => setMerchantStatus(store.id, pending === 'reject' ? 'rechazado' : 'suspendido', reason))}
+          onSubmit={reason => void run(pending, () => setMerchantStatus(store.id, pending === 'reject' ? 'rechazado' : 'suspendido', { reason }))}
         />
       )}
       {pending === 'assign' && (

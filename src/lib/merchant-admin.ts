@@ -26,6 +26,7 @@ export interface AdminStore {
   lng: number;
   phone: string;
   cuit: string | null;
+  version: string;       // versión de los datos: Aprobar la manda y la base rechaza si cambiaron
   status: MerchantStatus;
   statusReason: string | null;
   requestedAt: string;
@@ -113,8 +114,15 @@ export async function fetchAdminChanges(): Promise<AdminChange[]> {
   return (await merchantCall<AdminChange[] | null>('admin_merchant_changes')) ?? [];
 }
 
-export async function setMerchantStatus(storeId: string, status: 'activo' | 'rechazado' | 'suspendido', reason?: string): Promise<void> {
-  await merchantCall('admin_set_merchant_status', { p_store_id: storeId, p_status: status, p_reason: reason?.trim() ?? null });
+/** Aprobar una solicitud necesita `version` (la de los datos que se vieron); reactivar, rechazar y suspender, no */
+export async function setMerchantStatus(storeId: string, status: 'activo' | 'rechazado' | 'suspendido',
+  options: { reason?: string; version?: string } = {}): Promise<void> {
+  await merchantCall('admin_set_merchant_status', {
+    p_store_id: storeId,
+    p_status: status,
+    p_reason: options.reason?.trim() ?? null,
+    p_version: options.version ?? null,
+  });
 }
 
 /** A un integrante (userId) o a la cuenta de un mail */

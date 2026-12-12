@@ -261,6 +261,9 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
     no trae el id; la base lo verifica igual).
   - **Cambios del dueño**: edita libremente; con el comercio activo o suspendido, el trigger
     `merchant_stores_log_change` guarda antes y después en `merchant_store_changes`, que el admin marca **Revisado**.
+    En revisión no se registran: por eso **Aprobar** manda la `version` de los datos que vio el admin
+    (`merchant_data_version`, un md5) y la base rechaza la aprobación si cambiaron; `/admin` recarga y muestra los
+    nuevos.
   - **Borrar la cuenta del dueño**: la cascada borra su fila de `merchant_members` y el trigger
     `merchant_members_after_delete` borra una solicitud o pasa el comercio a `baja` sin dueño; el admin asigna otro
     con `admin_assign_merchant_owner` (un integrante o un mail con cuenta).

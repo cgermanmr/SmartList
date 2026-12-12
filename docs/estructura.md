@@ -34,7 +34,8 @@ supabase/
 │                               #   20261123000000_grupos.sql y 20261123000001_grupos_trigger_privado.sql (spec 22),
 │                               #   20261123000003_validacion.sql (votos, spec 23),
 │                               #   20261124000000_validacion_endurecer.sql (huella del precio votado, spec 23),
-│                               #   20261211000000_comercios.sql (comercios, equipo, cambios y funciones del admin, spec 44)
+│                               #   20261211000000_comercios.sql (comercios, equipo, cambios y funciones del admin, spec 44),
+│                               #   20261212000000_comercios_aprobar_version.sql (Aprobar solo los datos vistos, spec 44)
 └── prod-ca-2021.crt            # Certificado público de Supabase para la conexión SSL
 public/
 ├── icon.svg                    # Ícono de la app y favicon (changuito amarillo sobre berenjena)
