@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type AppEnv, buildManifest, envLabel, installName, pageTitle, resolveAppEnv } from './app-env';
+import {
+  type AppEnv, buildManifest, buildMerchantManifest, envLabel, installName, merchantIconPath, pageTitle, resolveAppEnv,
+} from './app-env';
 
 describe('resolveAppEnv', () => {
   it.each<[{ VERCEL?: string; VERCEL_ENV?: string }, AppEnv]>([
@@ -101,5 +103,38 @@ describe('buildManifest', () => {
     before.icons[0].src = any;
     before.icons[1].src = maskable;
     expect(buildManifest(env)).toEqual(before);
+  });
+});
+
+describe('buildMerchantManifest (spec 44)', () => {
+  it('en producción: Changuito Comercios, con alcance /comercio y el ícono amarillo', () => {
+    expect(buildMerchantManifest('production')).toMatchObject({
+      id: '/comercio',
+      name: 'Changuito Comercios',
+      short_name: 'Comercios',
+      start_url: '/comercio',
+      scope: '/comercio',
+      theme_color: '#ffd23f',
+      icons: [
+        { src: '/icon-comercio.svg', purpose: 'any' },
+        { src: '/icon-comercio-maskable.svg', purpose: 'maskable' },
+      ],
+    });
+  });
+
+  it.each<[AppEnv, string, string, string]>([
+    ['preview', 'DEV Changuito Comercios', 'DEV Comercios', '/icon-comercio-dev'],
+    ['local', 'LOCAL Changuito Comercios', 'LOCAL Comercios', '/icon-comercio-local'],
+  ])('en %s la etiqueta va adelante y cambian los íconos', (env, name, shortName, icon) => {
+    const manifest = buildMerchantManifest(env);
+    expect(manifest.name).toBe(name);
+    expect(manifest.short_name).toBe(shortName);
+    expect(manifest.icons?.map(i => i.src)).toEqual([`${icon}.svg`, `${icon}-maskable.svg`]);
+    expect(merchantIconPath(env)).toBe(`${icon}.svg`);
+  });
+
+  it('el start_url queda dentro del alcance', () => {
+    const { start_url: start, scope } = buildMerchantManifest('production');
+    expect(start?.startsWith(scope ?? '?')).toBe(true);
   });
 });

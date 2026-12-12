@@ -12,7 +12,7 @@ import {
   defaultNickname, Group, GROUP_MAX_MEMBERS, groupErrorMessage, joinGroup, previewGroup, validNickname,
 } from '@/lib/group';
 import { supabase } from '@/lib/supabase';
-import SignInForm from '../../cuenta/SignInForm';
+import SignInForm from '@/components/SignInForm';
 
 interface Invitation {
   name: string;

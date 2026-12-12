@@ -8,6 +8,8 @@ export interface AccountUser {
   id: string;
   name: string;
   email: string;
+  /** Rol admin en app_metadata (spec 44): solo para mostrar /admin; la base lo vuelve a verificar */
+  admin?: boolean;
 }
 
 /** Nombre para mostrar: el de Google; si no hay, la parte del mail antes de la arroba */

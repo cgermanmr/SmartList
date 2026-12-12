@@ -81,3 +81,47 @@ export function buildManifest(env: AppEnv): MetadataRoute.Manifest {
     ],
   };
 }
+
+// ── Changuito Comercios (spec 44) ─────
+
+/** Nombre de la app del comercio instalada; en el celular se ve el corto, con la etiqueta adelante */
+export function merchantInstallName(env: AppEnv): { name: string; shortName: string } {
+  const label = envLabel(env);
+  return label
+    ? { name: `${label} Changuito Comercios`, shortName: `${label} Comercios` }
+    : { name: 'Changuito Comercios', shortName: 'Comercios' };
+}
+
+/** Ícono de la app del comercio: el changuito violeta sobre amarillo (al revés que El Changuito) */
+export function merchantIconPath(env: AppEnv): string {
+  return `${merchantIconBase(env)}.svg`;
+}
+
+function merchantIconBase(env: AppEnv): string {
+  const label = envLabel(env);
+  return label ? `/icon-comercio-${label.toLowerCase()}` : '/icon-comercio';
+}
+
+/**
+ * Manifest del área /comercio: se instala como otra app. `scope` sin barra final: con '/comercio/', el start_url
+ * '/comercio' quedaría fuera
+ */
+export function buildMerchantManifest(env: AppEnv): MetadataRoute.Manifest {
+  const { name, shortName } = merchantInstallName(env);
+  return {
+    id: '/comercio',
+    name,
+    short_name: shortName,
+    description: 'Tu comercio en El Changuito: el local y el equipo',
+    start_url: '/comercio',
+    scope: '/comercio',
+    display: 'standalone',
+    background_color: '#faf8fc',
+    theme_color: '#ffd23f',
+    lang: 'es',
+    icons: [
+      { src: merchantIconPath(env), sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+      { src: `${merchantIconBase(env)}-maskable.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+    ],
+  };
+}

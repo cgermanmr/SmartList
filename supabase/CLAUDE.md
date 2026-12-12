@@ -1,7 +1,8 @@
 # Base de datos (Supabase)
 
 Tablas, funciones, Storage y configuración de Auth de El Changuito. Leer antes de escribir una migración o una
-consulta nueva (`src/lib/sepa.ts`, `group.ts`, `sync-remote.ts`, `photo-sync.ts`, `auth.ts`). El ETL que carga las
+consulta nueva (`src/lib/sepa.ts`, `group.ts`, `sync-remote.ts`, `photo-sync.ts`, `auth.ts`, `merchant.ts`,
+`merchant-admin.ts`). El ETL que carga las
 tablas `sepa_*` está en [`scripts/sepa/CLAUDE.md`](../scripts/sepa/CLAUDE.md).
 
 ## Tablas
@@ -32,6 +33,9 @@ completo, reglas y números medidos en la [SPEC 08](../specs/08-base-sepa-supaba
 | `groups` | Grupos (spec 22): `id`, `name` (1–40), `invite_code` (único) y `created_at`. RLS sin políticas ni permisos: solo las funciones |
 | `price_votes` | Votos (spec 23): `group_id`, `owner_id` (autor), `price_id`, `voter_id`, `verdict` (`ok` / `no`), `amount` (monto votado, de `user_records`), `seen` ("¿Cuánto viste?", solo con `no`), `fingerprint` (huella del precio votado) y `created_at`. RLS sin permisos: solo las funciones `vote_price`, `unvote_price`, `group_prices` (con `votes`), `pending_validations` y `my_price_votes`. Cascada desde `group_members` |
 | `group_members` | Integrantes (spec 22): `group_id`, `user_id` (único: un grupo a la vez; cascada al borrar la cuenta), `nickname` (1–30), `role` (`admin` / `member`), `share_prices` y `joined_at`. Trigger `group_members_after_delete` (nuevo administrador o grupo borrado). Funciones: `create_group`, `group_preview` (también `anon`), `join_group`, `my_group`, `rename_group`, `regenerate_invite`, `remove_member`, `set_nickname`, `set_share_prices`, `leave_group` y `group_prices` |
+| `merchant_stores` | Comercios de Changuito Comercios (spec 44): `name` (1–60), `rubro`, `address` (1–120), `barrio`, `lat`/`lng` (dentro de Argentina), `phone` (8–15 dígitos), `cuit` (11 dígitos con dígito verificador, opcional), `status` (`solicitado` / `rechazado` / `activo` / `suspendido` / `baja`), `status_reason` (≤ 200), `invite_code` (único), `requested_at`, `approved_at` y `status_changed_at`. Trigger `merchant_stores_log_change`: con el comercio activo o suspendido, cada cambio de datos queda en `merchant_store_changes` |
+| `merchant_members` | Equipo (spec 44): `store_id`, `user_id` (único: un comercio a la vez; cascada al borrar la cuenta), `role` (`owner` / `employee`, un solo dueño por comercio), `nickname` (1–30) y `joined_at`. Trigger `merchant_members_after_delete`: si se va el dueño, una solicitud (`solicitado` / `rechazado`) se borra y un comercio pasa a `baja` sin dueño ("Cuenta del dueño borrada") |
+| `merchant_store_changes` | Cambios de datos de un comercio aprobado (spec 44): `store_id`, `changed_by`, `before` y `after` (JSON), `changed_at` y `reviewed_at` |
 
 - **Storage** (spec 27): bucket **privado** `fotos-propias`, JPEG de hasta 300 KB (`file_size_limit` 307200,
   `allowed_mime_types` `image/jpeg`), un archivo por foto en `<user_id>/<id>.jpg`. Políticas en `storage.objects`
@@ -45,6 +49,23 @@ completo, reglas y números medidos en la [SPEC 08](../specs/08-base-sepa-supaba
   se reemplazan enteras; los arreglos, solo si cambiaron (`is distinct from`), para no dejar cada día una copia
   muerta del tamaño de la tabla.
   Coordenadas válidas: latitud entre −56 y −21, longitud entre −74 y −53, distintas de 0
+- **Comercios** (spec 44): las tres tablas `merchant_*` tienen RLS sin políticas ni permisos: todo pasa por funciones
+  `security definer` que validan los datos y lanzan errores en español (`raise exception`, código P0001), que la app
+  muestra tal cual. Del comerciante: `request_merchant_store`, `my_merchant_store` (teléfono, CUIT y link solo para el
+  dueño), `update_merchant_store`, `resend_merchant_request`, `cancel_merchant_request`, `deactivate_merchant_store`,
+  `merchant_invite_preview` (también `anon`), `join_merchant_store` (hasta 10 integrantes),
+  `regenerate_merchant_invite`, `remove_merchant_member` (también cambia el link), `leave_merchant_store` y
+  `set_merchant_nickname`. Del admin (fallan con "No tenés acceso" sin el rol): `admin_merchant_stores`,
+  `admin_merchant_changes`, `admin_set_merchant_status`, `admin_assign_merchant_owner`,
+  `admin_review_merchant_change` y `admin_delete_merchant_store` (baja definitiva, solo desde `baja`)
+- **Rol admin** (spec 44): `is_admin()` lee `auth.jwt()->'app_metadata'->>'role' = 'admin'`. Se pone por SQL (el
+  usuario no puede cambiar su `app_metadata`), y la persona tiene que cerrar sesión y volver a entrar para que el
+  token lo traiga:
+
+  ```sql
+  update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '<mail>';
+  ```
+
 - **Migraciones:** `npx supabase db push --linked` (requiere `npx supabase login` y `link` la primera vez)
 
 ## Auth

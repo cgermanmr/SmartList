@@ -8,7 +8,12 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
 
 - **App Router** — una carpeta por ruta con `page.tsx`. Las páginas son Client Components (`'use client'`) porque
   todos los datos propios viven en `localStorage`.
-- **Render solo en el cliente** — `StoreHydrator` (en el layout) llama a `hydrate()` en un `useEffect` y muestra
+- **Grupos de rutas** ([SPEC 44](../specs/44-cuenta-de-comercio-local-y-equipo.md)) — `app/layout.tsx` solo tiene
+  `html`, `body`, fuentes, metadatos e íconos. Las páginas de El Changuito están en `app/(consulta)/`, cuyo layout pone
+  header, menú, pie, `StoreHydrator`, `SyncManager` y el manifiesto `/manifest.json`. `app/comercio/` y `app/admin/`
+  tienen layout propio, sin store ni sincronización: lo que muestran viene de la base. El título usa
+  `title.absolute` para que la plantilla del raíz no repita la etiqueta DEV/LOCAL.
+- **Render solo en el cliente** — `StoreHydrator` (en el layout de `(consulta)`) llama a `hydrate()` en un `useEffect` y muestra
   "Cargando…" hasta entonces. El servidor solo prerenderiza el shell (header, nav, footer).
 - **Cache Components** — Next oculta las páginas con `<Activity>` en vez de desmontarlas (hasta 3 rutas): el estado
   local de una página (pestaña, formulario, paso de pago) se conserva al volver. Los hooks de URL (`useParams`,
@@ -235,6 +240,39 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
   200) filtrado con `pendingValidations` (el último de cada integrante en cada comercio por producto, sin lo votado
   ni lo validado); la página conserva lo votado hasta la próxima visita (`visit` de `usePendingValidations`). El
   autor ve los votos en su historial con `my_price_votes(ids)`, contados contra el monto local
+- **Cuenta de comercio, local y equipo** ([SPEC 44](../specs/44-cuenta-de-comercio-local-y-equipo.md)) — el
+  comercio vive **en la base, no en el teléfono** (un equipo necesita una sola verdad): tablas `merchant_stores`,
+  `merchant_members` y `merchant_store_changes`, con RLS y sin permisos directos; todo pasa por funciones
+  `security definer` que validan con `auth.uid()` y lanzan el error ya en español (`raise exception`, código P0001).
+  `merchantCall` (`lib/merchant.ts`) lo devuelve tal cual (`merchantErrorMessage`); cualquier otro error es "No se
+  pudo guardar. Revisá la conexión." No hay cola sin conexión: cada acción espera la respuesta.
+  - **Un comercio a la vez** por usuario (`merchant_members.user_id` único), como dueño o empleado; hasta 10
+    integrantes. Estados: `solicitado` → `activo` / `rechazado`; `activo` ⇄ `suspendido`; `baja` (lógica: se
+    conservan datos y equipo) y, desde ahí, reactivar o baja definitiva (borra). Rechazado: el dueño corrige y
+    **Enviar de nuevo**. Solo con el comercio activo hay link de invitación y se suma o saca gente; en suspendido o
+    baja los empleados se conservan sin acceso.
+  - **Datos privados**: `my_merchant_store` da teléfono, CUIT y código de invitación solo al dueño (el código, solo
+    en activo); el equipo ve apodos, nunca mails. Las funciones `merchant_check_data` y `merchant_valid_cuit`
+    repiten en la base las validaciones de `validateMerchantForm` (teléfono 8–15 dígitos, CUIT con dígito
+    verificador, punto dentro de Argentina).
+  - **Invitación**: link permanente `/comercio/unirse?c=<código>` (reusa `group_new_invite_code`), regenerable;
+    sacar a alguien también lo cambia. `merchant_invite_preview` (también sin sesión) da nombre, rubro, barrio y
+    cantidad. `JoinMerchant` decide "ya sos parte de este comercio" comparando nombre, rubro y barrio (la vista previa
+    no trae el id; la base lo verifica igual).
+  - **Cambios del dueño**: edita libremente; con el comercio activo o suspendido, el trigger
+    `merchant_stores_log_change` guarda antes y después en `merchant_store_changes`, que el admin marca **Revisado**.
+  - **Borrar la cuenta del dueño**: la cascada borra su fila de `merchant_members` y el trigger
+    `merchant_members_after_delete` borra una solicitud o pasa el comercio a `baja` sin dueño; el admin asigna otro
+    con `admin_assign_merchant_owner` (un integrante o un mail con cuenta).
+  - **Rol admin**: `app_metadata.role = 'admin'`, puesto por SQL (ver `supabase/CLAUDE.md`). `is_admin()` lo lee del
+    JWT; en la app, `isAdminUser` (`lib/merchant-admin.ts`) lo pone en `AccountUser.admin` (`useAuth`), que solo
+    decide qué se muestra: la base rechaza a quien no lo tiene.
+  - **UI**: `MerchantProvider` (`comercio/MerchantContext.tsx`) tiene la sesión y el comercio para Inicio, Local y
+    Equipo, y vuelve a pedirlo al mostrarse cada página (`useRefreshOnShow`, como mucho cada 2 s); `MerchantGate`
+    resuelve sin Supabase, sin sesión, error y sin comercio. En `/cuenta`, `useMyMerchantStore` lo pide aparte.
+  - **Instalación aparte**: `/comercio/manifest.json` (`buildMerchantManifest` en `lib/app-env.ts`) con `id`,
+    `scope` y `start_url` `/comercio`, así Changuito Comercios se instala como otra app; íconos con los colores
+    invertidos (y la cinta DEV/LOCAL en tinta) y `apple-icon` propio (`components/AppleIconImage.tsx`, compartido).
 - **Compartir el carrito** ([SPEC 31](../specs/31-compartir-carrito-por-whatsapp.md)) — una **copia del momento** que
   viaja entera en el link, después del `#` de `/cart/compartido` (no llega a ningún servidor: sin base, sin cuenta y
   sin vencimiento). `sharedFromItems` deja producto, cantidad, precio (un ítem en $0, sin precio) y comercio: un
@@ -272,6 +310,9 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
   de barras (`BarcodeScanner`, a pantalla completa).
 
 ## Modelos de Datos (`src/lib/models.ts`)
+
+Los del comercio (spec 44) no están en `models.ts` ni en el store: `MerchantStoreData`, `MyMerchantStore` y
+`MerchantMember` en `src/lib/merchant.ts`, y `AdminStore` / `AdminChange` en `src/lib/merchant-admin.ts`.
 
 ```typescript
 interface Product {

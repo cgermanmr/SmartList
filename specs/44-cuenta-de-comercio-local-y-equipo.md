@@ -1,6 +1,6 @@
 # SPEC 44 — Cuenta de comercio, local y equipo
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Depende de:** [SPEC 21](21-cuenta-y-sincronizacion.md), [SPEC 22](22-grupos-y-precios-compartidos.md), [SPEC 32](32-identificar-version-dev.md), [SPEC 35](35-direccion-y-punto-del-comercio.md)
 > **Fecha:** 2026-12-11
 > **Objetivo:** Que un comerciante solicite el alta de su local desde un área `/comercio` instalable como otra app,
@@ -153,7 +153,8 @@ En esta spec el comercio **todavía no publica nada**: no carga precios (spec 46
     Pedile uno nuevo al dueño del comercio."
   - Equipo completo: "El equipo está completo (10 integrantes)."
 - **Integrantes (N de 10)**: apodo, "Vos" en el propio, "Dueño" en el dueño. El dueño ve **Sacar** en los demás
-  (`ConfirmDialog`: "¿Sacar a <apodo> del equipo?").
+  (`ConfirmDialog`: "¿Sacar a <apodo> del equipo?"). Sacar a alguien también cambia el link, como en los grupos:
+  con el anterior podía volver a entrar.
 - Cualquiera cambia **Tu nombre en el comercio**.
 - El empleado ve **Salir del comercio** (`ConfirmDialog`). El dueño no sale: da de baja el comercio.
 - El mail de los integrantes nunca se muestra en el equipo.
@@ -383,7 +384,8 @@ export interface MyMerchantStore extends Omit<MerchantStoreData, 'phone' | 'cuit
 - `src/lib/merchant-admin.ts`: tipos y llamadas de las funciones `admin_*`, más `isAdminUser(user)`.
 - Ningún dato nuevo en `localStorage` ni en el store de Zustand: el comercio vive en la base.
 - `buildMerchantManifest(env)` en `src/lib/app-env.ts`: nombre "Changuito Comercios" (con la etiqueta DEV o LOCAL
-  adelante, como `installName`), `id` y `start_url` `/comercio`, `scope` `/comercio/`, íconos `icon-comercio*`.
+  adelante, como `installName`), `id`, `start_url` y `scope` `/comercio` (con `/comercio/`, el `start_url` quedaría fuera del alcance), color
+  `accent-400`, íconos `icon-comercio*`.
 
 ## UI/UX
 
@@ -407,7 +409,9 @@ export interface MyMerchantStore extends Omit<MerchantStoreData, 'phone' | 'cuit
 - Íconos de `lucide-react` con `aria-hidden="true"`; botones de 44 px; 375 px sin scroll horizontal.
 - Ícono de la app instalada: el mismo changuito en `primary-700` sobre fondo `accent-400` (al revés que El
   Changuito), en `public/icon-comercio.svg`, `icon-comercio-maskable.svg` y las variantes `-dev` y `-local` con la
-  marca de la spec 32. `src/app/comercio/apple-icon.tsx` lo dibuja para el iPhone.
+  marca de la spec 32. La franja de DEV y LOCAL va en `gray-900` (tinta), no en violeta: los íconos DEV y LOCAL de El
+  Changuito ya son amarillos con el changuito violeta y serían iguales. `src/app/comercio/apple-icon.tsx` lo dibuja para
+  el iPhone.
 
 ## Plan de implementación
 
@@ -439,7 +443,7 @@ export interface MyMerchantStore extends Omit<MerchantStoreData, 'phone' | 'cuit
 
 - [ ] Después de mover las páginas a `(consulta)`, todas las rutas de hoy responden en la misma URL con el mismo
   header, menú y carrito.
-- [ ] `/comercio` no muestra el header, el menú ni el carrito del vecino, y su manifest tiene `scope` `/comercio/` y
+- [ ] `/comercio` no muestra el header, el menú ni el carrito del vecino, y su manifest tiene `scope` `/comercio` y
   nombre "Changuito Comercios" (con "DEV" o "LOCAL" adelante fuera de producción).
 - [ ] En Android, instalar desde `/comercio` agrega un ícono amarillo con el changuito violeta, distinto del de El
   Changuito, que abre en `/comercio`.

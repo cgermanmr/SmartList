@@ -9,9 +9,10 @@ import { useAuth } from './useAuth';
 
 /**
  * Cuenta en el header (spec 21): sin sesión, el ícono; con sesión, la inicial del nombre, con un punto ámbar si no
- * se pudo sincronizar en la última hora. Lleva a /cuenta. Sin Supabase no se muestra.
+ * se pudo sincronizar en la última hora. Lleva a /cuenta. Sin Supabase no se muestra. `onAccent`: sobre el cartel
+ * amarillo de Changuito Comercios (spec 44)
  */
-export default function AccountButton() {
+export default function AccountButton({ onAccent = false }: { onAccent?: boolean }) {
   const auth = useAuth();
   const status = useSyncStatus(s => s.status);
   const now = useNow();
@@ -26,7 +27,7 @@ export default function AccountButton() {
     <Link
       href="/cuenta"
       aria-label={warning ? `${label}: no se pudo sincronizar` : label}
-      className="relative flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+      className={`relative flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 ${onAccent ? 'hover:bg-gray-900/10 focus-visible:ring-gray-900' : 'hover:bg-white/10 focus-visible:ring-white'}`}>
       {signedIn ? (
         <span
           aria-hidden="true"
@@ -37,7 +38,8 @@ export default function AccountButton() {
         <CircleUser aria-hidden="true" className="size-7" />
       )}
       {warning && (
-        <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-amber-400 ring-2 ring-primary-700" />
+        <span aria-hidden="true"
+          className={`absolute right-1.5 top-1.5 size-2.5 rounded-full ring-2 ${onAccent ? 'bg-amber-600 ring-accent-400' : 'bg-amber-400 ring-primary-700'}`} />
       )}
     </Link>
   );

@@ -72,7 +72,11 @@ Lo general. El detalle de cada subsistema está en [`docs/arquitectura.md`](docs
 
 - **App Router** — una carpeta por ruta con `page.tsx`. Las páginas son Client Components (`'use client'`) porque
   todos los datos propios viven en `localStorage`.
-- **Render solo en el cliente** — `StoreHydrator` (en el layout) llama a `hydrate()` en un `useEffect` y muestra
+- **Grupos de rutas** ([SPEC 44](specs/44-cuenta-de-comercio-local-y-equipo.md)) — el layout raíz solo tiene `html`,
+  `body`, fuentes y metadatos. Las páginas de El Changuito viven en `src/app/(consulta)/` (el paréntesis no va en la
+  URL), cuyo layout pone header, menú, `StoreHydrator` y `SyncManager`. `/comercio` (Changuito Comercios: encabezado
+  amarillo, menú propio, manifiesto `/comercio/manifest.json`) y `/admin` tienen layout propio y no hidratan el store.
+- **Render solo en el cliente** — `StoreHydrator` (en el layout de `(consulta)`) llama a `hydrate()` en un `useEffect` y muestra
   "Cargando…" hasta entonces. El servidor solo prerenderiza el shell (header, nav, footer).
 - **Cache Components** — Next oculta las páginas con `<Activity>` en vez de desmontarlas (hasta 3 rutas): el estado
   local de una página (pestaña, formulario, paso de pago) se conserva al volver. Los hooks de URL (`useParams`,
@@ -153,23 +157,28 @@ Al leer de localStorage, `Price.date` vuelve como **string**: siempre comparar c
 
 | Path | Archivo | Nav | Función |
 |---|---|---|---|
-| `/` | `app/page.tsx` | Buscar | Búsqueda de productos |
-| `/favoritos` | `app/favoritos/page.tsx` | Favoritos | Los productos favoritos, con filtro (spec 39) |
-| `/upload` | `app/upload/page.tsx` | Cargar | Cargar precio o producto nuevo; `?tab=producto&ean=…` |
-| `/cart` | `app/cart/page.tsx` | Carrito | Carrito y checkout |
-| `/cart/compartido` | `app/cart/compartido/page.tsx` | Carrito | Vista previa de un carrito o una compra compartidos (datos en el `#`) |
-| `/purchases` | `app/purchases/page.tsx` | Historial | Historial de compras |
-| `/gastos` | `app/gastos/page.tsx` | Historial | Panel de gasto mensual (se abre desde Historial) |
-| `/calculadora` | `app/calculadora/page.tsx` | Calcular | Comparar presentaciones por precio unitario |
-| `/product/[id]` | `app/product/[id]/page.tsx` | — | Detalle del producto |
-| `/cuenta` | `app/cuenta/page.tsx` | — (ícono del header) | Entrar, estado de la sincronización, salir, borrar la cuenta |
-| `/mis-aportes` | `app/mis-aportes/page.tsx` | — (desde Cuenta) | Comercios, productos y precios propios (spec 40) |
-| `/mis-aportes/comercio` | `app/mis-aportes/comercio/page.tsx` | — | Un comercio (`?k=<storeKey>`): sus productos, Cargar precios acá, Editar, Mapa y Eliminar |
-| `/cargar-en` | `app/cargar-en/page.tsx` | Cargar | Cargar en un comercio: un producto tras otro en la visita (`?ean=…&monto=…`) |
-| `/grupo` | `app/grupo/page.tsx` | — (desde Cuenta) | Crear un grupo o, con grupo, invitar, integrantes, apodo, compartir, salir |
-| `/grupo/unirse` | `app/grupo/unirse/page.tsx` | — | Unirse con el link de invitación (`?c=<código>`) |
-| `/grupo/validar` | `app/grupo/validar/page.tsx` | — (desde Grupo y Cuenta) | Por validar: votar los precios del grupo de los últimos 14 días |
-| `/privacidad` | `app/privacidad/page.tsx` | — | Qué se guarda y cómo borrarlo |
+| `/` | `app/(consulta)/page.tsx` | Buscar | Búsqueda de productos |
+| `/favoritos` | `app/(consulta)/favoritos/page.tsx` | Favoritos | Los productos favoritos, con filtro (spec 39) |
+| `/upload` | `app/(consulta)/upload/page.tsx` | Cargar | Cargar precio o producto nuevo; `?tab=producto&ean=…` |
+| `/cart` | `app/(consulta)/cart/page.tsx` | Carrito | Carrito y checkout |
+| `/cart/compartido` | `app/(consulta)/cart/compartido/page.tsx` | Carrito | Vista previa de un carrito o una compra compartidos (datos en el `#`) |
+| `/purchases` | `app/(consulta)/purchases/page.tsx` | Historial | Historial de compras |
+| `/gastos` | `app/(consulta)/gastos/page.tsx` | Historial | Panel de gasto mensual (se abre desde Historial) |
+| `/calculadora` | `app/(consulta)/calculadora/page.tsx` | Calcular | Comparar presentaciones por precio unitario |
+| `/product/[id]` | `app/(consulta)/product/[id]/page.tsx` | — | Detalle del producto |
+| `/cuenta` | `app/(consulta)/cuenta/page.tsx` | — (ícono del header) | Entrar, estado de la sincronización, salir, borrar la cuenta |
+| `/mis-aportes` | `app/(consulta)/mis-aportes/page.tsx` | — (desde Cuenta) | Comercios, productos y precios propios (spec 40) |
+| `/mis-aportes/comercio` | `app/(consulta)/mis-aportes/comercio/page.tsx` | — | Un comercio (`?k=<storeKey>`): sus productos, Cargar precios acá, Editar, Mapa y Eliminar |
+| `/cargar-en` | `app/(consulta)/cargar-en/page.tsx` | Cargar | Cargar en un comercio: un producto tras otro en la visita (`?ean=…&monto=…`) |
+| `/grupo` | `app/(consulta)/grupo/page.tsx` | — (desde Cuenta) | Crear un grupo o, con grupo, invitar, integrantes, apodo, compartir, salir |
+| `/grupo/unirse` | `app/(consulta)/grupo/unirse/page.tsx` | — | Unirse con el link de invitación (`?c=<código>`) |
+| `/grupo/validar` | `app/(consulta)/grupo/validar/page.tsx` | — (desde Grupo y Cuenta) | Por validar: votar los precios del grupo de los últimos 14 días |
+| `/privacidad` | `app/(consulta)/privacidad/page.tsx` | — | Qué se guarda y cómo borrarlo |
+| `/comercio` | `app/comercio/page.tsx` | Inicio (menú propio) | Changuito Comercios (spec 44): pedir el alta o el estado del comercio |
+| `/comercio/local` | `app/comercio/local/page.tsx` | Local | Datos del comercio: Editar, Enviar de nuevo, Cancelar la solicitud, Dar de baja |
+| `/comercio/equipo` | `app/comercio/equipo/page.tsx` | Equipo | Invitación, integrantes, apodo, Sacar y Salir del comercio |
+| `/comercio/unirse` | `app/comercio/unirse/page.tsx` | — | Sumarse a un comercio con el link de invitación (`?c=<código>`) |
+| `/admin` | `app/admin/page.tsx` | — (desde Cuenta, solo con rol admin) | Solicitudes, cambios por revisar y comercios |
 | otra | `app/not-found.tsx` | — | Redirige a `/` |
 
 ---
@@ -224,7 +233,7 @@ Problemas conocidos y su solución: [`docs/solucion-de-problemas.md`](docs/soluc
 
 ### Agregar una página nueva
 
-1. Crear `src/app/<nombre>/page.tsx` con `'use client'`
+1. Crear `src/app/(consulta)/<nombre>/page.tsx` con `'use client'` (en `src/app/comercio/` si es de Changuito Comercios)
 2. Agregar el link en `LINKS` de `src/components/NavBar.tsx`
 3. Si necesita datos nuevos: modelo en `models.ts`, clave `preciolocal_*` y default en `storage.ts`, campo + acciones
    en `store.ts` y su línea en la suscripción de persistencia, con tests en `store.test.ts`

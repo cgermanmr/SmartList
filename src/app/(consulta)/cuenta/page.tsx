@@ -1,19 +1,24 @@
 'use client';
 
-import { BadgeCheck, ChevronRight, ClipboardList, CloudOff, LoaderCircle, RefreshCw, TriangleAlert, Users } from 'lucide-react';
+import {
+  BadgeCheck, ChevronRight, ClipboardList, CloudOff, LoaderCircle, RefreshCw, ShieldCheck, Store, TriangleAlert, Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import MerchantStatusBadge from '@/components/MerchantStatusBadge';
 import { useAuth } from '@/components/useAuth';
 import { useMyGroup } from '@/components/useMyGroup';
+import { MyMerchantStoreState, useMyMerchantStore } from '@/components/useMyMerchantStore';
 import { useNow } from '@/components/useNow';
 import { usePendingValidations } from '@/components/usePendingValidations';
 import { AccountUser, deleteAccountData, verifyEmailCode } from '@/lib/auth';
 import { formatTimeAgo } from '@/lib/format';
+import { MyMerchantStore } from '@/lib/merchant';
 import { ownPriceRows, ownStores } from '@/lib/own-stores';
 import { useStore } from '@/lib/store';
 import { pendingCount, signOutEverywhere, SyncStatus, syncNow, useSyncStatus } from '@/lib/sync-engine';
-import SignInForm from './SignInForm';
+import SignInForm from '@/components/SignInForm';
 
 const LINK = 'font-semibold text-primary-700 underline underline-offset-2';
 
@@ -59,6 +64,7 @@ function SignedIn({ user, status }: { user: AccountUser; status: SyncStatus }) {
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const merchant = useMyMerchantStore(user.id);
 
   async function signOut() {
     setBusy(true);
@@ -112,6 +118,7 @@ function SignedIn({ user, status }: { user: AccountUser; status: SyncStatus }) {
       </div>
 
       <GroupSection userId={user.id} />
+      <MerchantSection merchant={merchant} admin={user.admin === true} />
       <ContributionsSection />
 
       <div className="mt-8 border-t border-gray-200 pt-5">
@@ -141,7 +148,8 @@ function SignedIn({ user, status }: { user: AccountUser; status: SyncStatus }) {
       <ConfirmDialog
         open={confirming?.kind === 'delete'}
         title="¿Borrar tu cuenta?"
-        message="Se borran tu cuenta y todos tus datos, en todos tus dispositivos. No se puede deshacer."
+        message={['Se borran tu cuenta y todos tus datos, en todos tus dispositivos. No se puede deshacer.',
+          ownerDeleteNote(merchant.store)].filter(Boolean).join(' ')}
         confirmLabel={busy ? 'Borrando…' : 'Borrar mi cuenta'}
         danger
         busy={busy}
@@ -195,6 +203,58 @@ function GroupSection({ userId }: { userId: string }) {
             <BadgeCheck className="size-5" />
           </span>
           <span className="min-w-0 flex-1 font-semibold">Por validar ({toValidate})</span>
+          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
+        </Link>
+      )}
+    </section>
+  );
+}
+
+// ── Comercio (spec 44) ───────────────────────────────────────
+
+/** Qué pasa con el comercio propio al borrar la cuenta del dueño; nada si es empleado o no tiene comercio */
+function ownerDeleteNote(store: MyMerchantStore | null): string | null {
+  if (!store || store.myRole !== 'owner') return null;
+  return store.status === 'solicitado' || store.status === 'rechazado'
+    ? `Se cancela la solicitud de ${store.name}.`
+    : `Tu comercio ${store.name} queda dado de baja. El equipo y los datos se conservan por si alguien lo reactiva.`;
+}
+
+/** El comercio con su estado, o la invitación a sumarlo; los dos llevan a /comercio. Con rol admin, Administración */
+function MerchantSection({ merchant, admin }: { merchant: MyMerchantStoreState; admin: boolean }) {
+  const { status, store } = merchant;
+  return (
+    <section aria-labelledby="account-merchant" className="mt-4">
+      <h2 id="account-merchant" className="mb-2 px-1 text-lg font-semibold">Comercio</h2>
+      <Link href="/comercio" className="card list-row rounded-2xl p-4">
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-400 text-primary-700">
+          <Store className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          {status === 'loading' && <span className="text-gray-500">Cargando…</span>}
+          {status === 'error' && <span className="font-semibold">Ir a Changuito Comercios</span>}
+          {status === 'ready' && store && (
+            <>
+              <span className="block truncate font-semibold">{store.name}</span>
+              <span className="mt-1 block"><MerchantStatusBadge status={store.status} /></span>
+              <span className="mt-1 block font-semibold text-primary-700">Ir a Changuito Comercios</span>
+            </>
+          )}
+          {status === 'ready' && !store && (
+            <>
+              <span className="block text-gray-700">¿Tenés un comercio?</span>
+              <span className="block font-semibold text-primary-700">Sumá tu comercio</span>
+            </>
+          )}
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
+      </Link>
+      {admin && (
+        <Link href="/admin" className="card list-row mt-2 rounded-2xl p-4">
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gray-900 text-accent-400">
+            <ShieldCheck className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1 font-semibold">Administración</span>
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
         </Link>
       )}

@@ -14,6 +14,10 @@ interface Props {
   onChoose: (suggestion: AddressSuggestion, typedNumber?: string) => void;
   /** Enter sin ninguna sugerencia resaltada */
   onSubmit: () => void;
+  /** Obligatoria (el local de un comercio, spec 44): sin "(opcional)", con la etiqueta en negrita */
+  required?: boolean;
+  /** id del error de validación que muestra quien lo usa */
+  errorId?: string;
 }
 
 /**
@@ -21,7 +25,7 @@ interface Props {
  * y Escape cierra solo la lista. La lista va en el flujo, no flotante: así no la cortan el teclado del celular ni el
  * modal del carrito
  */
-export default function AddressField({ id, draft, onType, onChoose, onSubmit }: Props) {
+export default function AddressField({ id, draft, onType, onChoose, onSubmit, required = false, errorId }: Props) {
   const listId = useId();
   const noteId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -75,14 +79,19 @@ export default function AddressField({ id, draft, onType, onChoose, onSubmit }: 
 
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm text-gray-600">
-        Dirección <span className="text-gray-500">(opcional)</span>
-      </label>
+      {required ? (
+        <label htmlFor={id} className="mb-1 block font-semibold">Dirección</label>
+      ) : (
+        <label htmlFor={id} className="mb-1 block text-sm text-gray-600">
+          Dirección <span className="text-gray-500">(opcional)</span>
+        </label>
+      )}
       <input ref={inputRef} id={id} type="text" value={draft.address} autoComplete="off"
         placeholder="Ej: Av. Rivadavia 5000"
         role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined}
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-        aria-describedby={note ? noteId : undefined}
+        aria-describedby={[errorId, note ? noteId : undefined].filter(Boolean).join(' ') || undefined}
+        aria-required={required || undefined} aria-invalid={errorId ? true : undefined}
         onChange={e => { onType(e.target.value); setActive(-1); setDismissed(null); }}
         onKeyDown={onKeyDown} className="input-field" />
 

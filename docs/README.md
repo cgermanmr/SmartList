@@ -36,7 +36,7 @@ necesita backend.
 | 06 | [Precios de referencia (SEPA)](features/06-precios-sepa.md) | 1–2 | Hecho (specs 08–12) | Supabase (solo lectura), ETL diario |
 | 07 | [Precios cercanos y extensiones del SEPA](features/07-precios-cercanos-sepa.md) | 1–2 | Hecho (specs 13 y 15–18) | 06, geolocalización; historial: Fase 2 |
 | 08 | [Consulta de precios y aportes de los usuarios](features/08-consulta-y-aportes.md) | 1–2 | Hecho (specs 22–27 y 40–42; la 28, no aprobada) | 07; fotos: cuenta (spec 21) y Storage |
-| 09 | [El Changuito para comercios](features/09-el-changuito-para-comercios.md) | 2–3 | Analizado (specs 44–52 por escribir) | 02, 21, roles, código de servidor con secretos, service worker, cobros |
+| 09 | [El Changuito para comercios](features/09-el-changuito-para-comercios.md) | 2–3 | En curso (spec 44 hecha; 45–52 por escribir) | 02, 21, roles, código de servidor con secretos, service worker, cobros |
 
 **Estados posibles:** Idea · Analizado · En curso · Parcial · Hecho · Reemplazado.
 
@@ -49,7 +49,7 @@ Piezas que no son features en sí, pero que varios features necesitan. Conviene 
 | **Catálogo de comercios** (`Store`) | 02, 05, 09 | Hoy el comercio va copiado en cada precio, ítem del carrito y compra, y se identifica con `storeKey` (sin mayúsculas ni espacios de más: "Coto" y " coto" son el mismo; "Coto" sin barrio y en Caballito, dos). Desde la [spec 40](../specs/40-mis-aportes-y-editar-comercios.md) se edita o se junta reescribiendo todos esos registros |
 | **Presentación del producto** (tamaño + unidad) | 01, 02, 06 | Resuelto en la [spec 10](../specs/10-productos-con-codigo-de-barras.md): `size` + `sizeUnit` opcionales en `Product`, cargados a mano o desde el catálogo SEPA. Falta usarlos para comparar $/kg o $/l |
 | **Backend + autenticación** | 03, 05, 09 | Fase 2 del [roadmap](roadmap.md): Supabase |
-| **Roles** (comerciante, empleado, admin) | 05, 09 | Hoy no hay roles; la [spec 28](../specs/28-fotos-de-la-comunidad.md), no aprobada, proponía un rol admin en `app_metadata` |
+| **Roles** (comerciante, empleado, admin) | 05, 09 | Desde la [spec 44](../specs/44-cuenta-de-comercio-local-y-equipo.md): dueño y empleado de un comercio (`merchant_members.role`) y admin en `app_metadata.role`, puesto por SQL |
 | **Código de servidor con secretos** | 09 (filtro de fotos, Web Push, webhooks de pago) | Edge Functions de Supabase o route handlers de Next; hoy no hay ninguno |
 | **Service worker** | 03 (offline), 09 (push) | Hoy la PWA solo tiene `manifest.json` |
 | **Cobros** | 09 (suscripción del comerciante) | Mercado Pago (suscripciones) con webhook; facturación electrónica |

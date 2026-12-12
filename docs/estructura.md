@@ -33,58 +33,80 @@ supabase/
 │                               #   20261122000000_fotos_propias.sql (bucket privado, spec 27),
 │                               #   20261123000000_grupos.sql y 20261123000001_grupos_trigger_privado.sql (spec 22),
 │                               #   20261123000003_validacion.sql (votos, spec 23),
-│                               #   20261124000000_validacion_endurecer.sql (huella del precio votado, spec 23)
+│                               #   20261124000000_validacion_endurecer.sql (huella del precio votado, spec 23),
+│                               #   20261211000000_comercios.sql (comercios, equipo, cambios y funciones del admin, spec 44)
 └── prod-ca-2021.crt            # Certificado público de Supabase para la conexión SSL
 public/
 ├── icon.svg                    # Ícono de la app y favicon (changuito amarillo sobre berenjena)
 ├── icon-maskable.svg           # El mismo dibujo en el 60 % central, con el fondo a sangre (purpose maskable)
 ├── icon-dev.svg, icon-local.svg # Los de DEV y LOCAL (spec 32): colores invertidos y cinta con el texto en trazos
-└── icon-dev-maskable.svg, icon-local-maskable.svg # Los mismos para el recorte redondo
+├── icon-dev-maskable.svg, icon-local-maskable.svg # Los mismos para el recorte redondo
+└── icon-comercio*.svg          # Changuito Comercios (spec 44): changuito berenjena sobre amarillo; -maskable, -dev y -local
+                                #   (cinta en tinta)
 src/
 ├── app/                        # App Router: cada carpeta = ruta, page.tsx = página
-│   ├── layout.tsx              # Header (Logo, AppName, WhatsAppButton, CartSummary), NavBar,
-│   │                           #   <StoreHydrator>{children}, footer (desde md); fuentes de next/font, metadata
-│   │                           #   (con Open Graph) y viewport
+│   ├── layout.tsx              # Raíz mínima (spec 44): html, body, fuentes de next/font, metadata (con Open Graph e
+│   │                           #   íconos) y viewport; sin header ni manifest
 │   ├── apple-icon.tsx          # apple-touch-icon: PNG de 180 × 180 del entorno (ImageResponse, en el build; spec 32)
 │   ├── manifest.json/route.ts  # Manifest de la PWA según el entorno, estático (spec 32)
 │   ├── opengraph-image.tsx     # Imagen de la vista previa del link (1200 × 630, ImageResponse, en el build; spec 30)
 │   ├── globals.css             # Tailwind v4 + @theme (primary, accent, gray, fuentes) + @layer components
-│   ├── page.tsx                # Buscar
-│   ├── upload/                 # page.tsx (Suspense) + UploadForm.tsx (useSearchParams): tabs cargar precio /
-│   │                           #   agregar producto; ?tab=producto&ean=… abre agregar producto completado;
-│   │                           #   PriceForm.tsx: pestaña Cargar precio (spec 26) y ?tab=precio&ean=…&monto=…
-│   ├── product/[id]/           # page.tsx (Suspense) + ProductDetail.tsx (useParams); vincular con el catálogo
-│   ├── cart/page.tsx           # Carrito y checkout con medio de pago
-│   │                           #   compartido/ (spec 31): page.tsx (vista previa, lee location.hash) + LoadDialog.tsx
-│   │                           #   (Combinar / Reemplazar) + InstalledAppNotice.tsx (Copiar link en el iPhone)
-│   ├── purchases/page.tsx      # Historial de compras, Repetir compra, tarjeta del gasto del mes (link a /gastos)
-│   ├── gastos/page.tsx         # Panel de gasto mensual: selector de mes, resumen, gráfico y desgloses
-│   ├── calculadora/page.tsx    # Calculadora de precio unitario
-│   ├── favoritos/page.tsx      # Favoritos (spec 39): filtro y ProductCard de cada favorito; desmarcar la saca sin aviso
-│   ├── cuenta/                 # page.tsx (sesión, estado de la sincronización, sección Grupo y Por validar (N), fila Mis
-│   │                           #   aportes, cerrar sesión, borrar la cuenta) + SignInForm.tsx (Google o mail → código de 6 dígitos; redirectTo, title)
-│   ├── grupo/                  # page.tsx (estados: sin Supabase, sin sesión, cargando, error) + CreateGroup.tsx
-│   │                           #   (sin grupo) + GroupView.tsx (nombre, Por validar (N), invitar, integrantes, apodo,
-│   │                           #   Compartir mis precios, salir); unirse/: page.tsx (Suspense) + JoinGroup.tsx
-│   │                           #   (useSearchParams); validar/page.tsx: Por validar (spec 23)
-│   ├── mis-aportes/            # Mis aportes (spec 40): page.tsx (pestañas con contador, aviso de flash, modales de editar
-│   │                           #   producto y precio: spec 42) + StoresTab.tsx, ProductsTab.tsx (Editar en los cargados a
-│   │                           #   mano), PricesTab.tsx (Editar y Borrar) y ui.tsx (BackLink, FilterField, OriginPill,
-│   │                           #   EmptyList, ShowMore, ROW_ICON_BUTTON, ROW_DELETE_BUTTON); comercio/: page.tsx (Suspense)
-│   │                           #   + StorePage.tsx (useSearchParams: ?k=<storeKey>; encabezado, Editar, Mapa, Eliminar,
-│   │                           #   productos desplegables con Editar y Borrar en cada precio y Editar producto; el aviso y
-│   │                           #   borrar precios viven en la página) + EditStoreDialog.tsx (OtherStoreForm con initial,
-│   │                           #   juntar, aviso del grupo)
-│   ├── cargar-en/              # Cargar en un comercio (spec 41): page.tsx (Suspense) + LoadVisit.tsx (useSearchParams:
-│   │                           #   ?ean=&monto=; sin visita, PriceStorePicker; con visita, VisitBar fija, producto, contexto
-│   │                           #   del precio, Precio y Guardar, avisos) + VisitList.tsx (Cargados ahora: Editar en línea
-│   │                           #   y Borrar con confirmación)
-│   ├── privacidad/page.tsx     # Qué se guarda, dónde y cómo borrarlo (Server Component)
+│   ├── (consulta)/             # Grupo de rutas de El Changuito (spec 44; el paréntesis no va en la URL)
+│   │   ├── layout.tsx          # Header (Logo, AppName, WhatsAppButton, CartSummary), NavBar, <StoreHydrator>{children},
+│   │   │                       #   SyncManager, footer (desde md) y manifest /manifest.json
+│   │   ├── page.tsx            # Buscar
+│   │   ├── upload/             # page.tsx (Suspense) + UploadForm.tsx (useSearchParams): tabs cargar precio /
+│   │   │                       #   agregar producto; ?tab=producto&ean=… abre agregar producto completado;
+│   │   │                       #   PriceForm.tsx: pestaña Cargar precio (spec 26) y ?tab=precio&ean=…&monto=…
+│   │   ├── product/[id]/       # page.tsx (Suspense) + ProductDetail.tsx (useParams); vincular con el catálogo
+│   │   ├── cart/page.tsx       # Carrito y checkout con medio de pago
+│   │   │                       #   compartido/ (spec 31): page.tsx (vista previa, lee location.hash) + LoadDialog.tsx
+│   │   │                       #   (Combinar / Reemplazar) + InstalledAppNotice.tsx (Copiar link en el iPhone)
+│   │   ├── purchases/page.tsx  # Historial de compras, Repetir compra, tarjeta del gasto del mes (link a /gastos)
+│   │   ├── gastos/page.tsx     # Panel de gasto mensual: selector de mes, resumen, gráfico y desgloses
+│   │   ├── calculadora/page.tsx # Calculadora de precio unitario
+│   │   ├── favoritos/page.tsx  # Favoritos (spec 39): filtro y ProductCard de cada favorito; desmarcar la saca sin aviso
+│   │   ├── cuenta/             # page.tsx (sesión, estado de la sincronización, sección Grupo y Por validar (N), fila Mis
+│   │   │                       #   aportes, sección Comercio y Administración (spec 44), cerrar sesión, borrar la cuenta)
+│   │   ├── grupo/              # page.tsx (estados: sin Supabase, sin sesión, cargando, error) + CreateGroup.tsx
+│   │   │                       #   (sin grupo) + GroupView.tsx (nombre, Por validar (N), invitar, integrantes, apodo,
+│   │   │                       #   Compartir mis precios, salir); unirse/: page.tsx (Suspense) + JoinGroup.tsx
+│   │   │                       #   (useSearchParams); validar/page.tsx: Por validar (spec 23)
+│   │   ├── mis-aportes/        # Mis aportes (spec 40): page.tsx (pestañas con contador, aviso de flash, modales de editar
+│   │   │                       #   producto y precio: spec 42) + StoresTab.tsx, ProductsTab.tsx (Editar en los cargados a
+│   │   │                       #   mano), PricesTab.tsx (Editar y Borrar) y ui.tsx (BackLink, FilterField, OriginPill,
+│   │   │                       #   EmptyList, ShowMore, ROW_ICON_BUTTON, ROW_DELETE_BUTTON); comercio/: page.tsx (Suspense)
+│   │   │                       #   + StorePage.tsx (useSearchParams: ?k=<storeKey>; encabezado, Editar, Mapa, Eliminar,
+│   │   │                       #   productos desplegables con Editar y Borrar en cada precio y Editar producto; el aviso y
+│   │   │                       #   borrar precios viven en la página) + EditStoreDialog.tsx (OtherStoreForm con initial,
+│   │   │                       #   juntar, aviso del grupo)
+│   │   ├── cargar-en/          # Cargar en un comercio (spec 41): page.tsx (Suspense) + LoadVisit.tsx (useSearchParams:
+│   │   │                       #   ?ean=&monto=; sin visita, PriceStorePicker; con visita, VisitBar fija, producto, contexto
+│   │   │                       #   del precio, Precio y Guardar, avisos) + VisitList.tsx (Cargados ahora: Editar en línea
+│   │   │                       #   y Borrar con confirmación)
+│   │   └── privacidad/page.tsx # Qué se guarda, dónde y cómo borrarlo (Server Component)
+│   ├── comercio/               # Changuito Comercios (spec 44): layout.tsx (encabezado amarillo, MerchantProvider, menú,
+│   │                           #   manifest y theme propios), MerchantContext.tsx (sesión y comercio; useRefreshOnShow),
+│   │                           #   MerchantGate.tsx (sin Supabase, sin sesión, error, sin comercio), MerchantNav.tsx
+│   │                           #   (Inicio, Local, Equipo), MerchantStoreName.tsx, page.tsx (Inicio) + RequestStore.tsx
+│   │                           #   (solicitud) + MerchantHome.tsx (estado), MerchantStoreForm.tsx (datos y punto en el
+│   │                           #   mapa), apple-icon.tsx, manifest.json/route.ts (buildMerchantManifest); local/: page.tsx +
+│   │                           #   LocalView.tsx (datos, Editar, Enviar de nuevo, Cancelar, Dar de baja); equipo/: page.tsx
+│   │                           #   + TeamView.tsx (invitación, integrantes, Sacar, apodo, Salir); unirse/: page.tsx
+│   │                           #   (Suspense) + JoinMerchant.tsx (useSearchParams: ?c=<código>)
+│   ├── admin/                  # Administración (spec 44): layout.tsx (noindex), page.tsx (sin sesión, sin acceso) +
+│   │                           #   AdminPanel.tsx (Solicitudes, Cambios por revisar, Comercios; motivo, asignar dueño,
+│   │                           #   baja definitiva)
 │   └── not-found.tsx           # Redirige a /
 ├── assets/                     # Rubik-SemiBold.ttf (OFL, Rubik-OFL.txt) para opengraph-image: el build no la descarga
 ├── components/
 │   ├── AppName.tsx             # "El Changuito" en el header; con carrito y menos de 430 px, sr-only (spec 30)
-│   ├── EnvBadge.tsx            # Etiqueta DEV / LOCAL del header; nada en producción (spec 32)
+│   ├── EnvBadge.tsx            # Etiqueta DEV / LOCAL del header; nada en producción (spec 32); onAccent: sobre amarillo
+│   ├── SignInForm.tsx          # Entrar con Google o mail → código de 6 dígitos; redirectTo, title (en /cuenta, /grupo/unirse
+│   │                           #   y /comercio)
+│   ├── AppleIconImage.tsx      # appleIcon({ background, color, band }): el PNG del iPhone de El Changuito y de Comercios
+│   ├── MerchantStatusBadge.tsx # Etiqueta de estado del comercio con ícono y texto (spec 44); TONE_CLASS y TONE_ICON
+│   ├── useMyMerchantStore.ts   # Hook: el comercio propio en /cuenta; se vuelve a pedir al mostrarse (spec 44)
 │   ├── WhatsAppButton.tsx      # Link de WhatsApp para compartir la app (spec 30)
 │   ├── WhatsAppIcon.tsx        # Logo de WhatsApp en SVG propio (currentColor)
 │   ├── ShareCartLink.tsx       # "Compartir por WhatsApp" de un carrito, un comercio o una compra (spec 31): botón o
@@ -101,7 +123,7 @@ src/
 │   ├── SyncManager.tsx         # Arranca/para la sincronización según la sesión; online y visibilitychange
 │   ├── useAuth.ts              # Hook: sesión de Supabase (off / loading / out / in)
 │   ├── useNow.ts               # Reloj compartido cada 30 s (0 en el prerender) para "hace N min"
-│   ├── AccountButton.tsx       # Ícono de cuenta del header (inicial con sesión; punto ámbar si falla hace > 1 h)
+│   ├── AccountButton.tsx       # Ícono de cuenta del header (inicial con sesión; punto ámbar si falla hace > 1 h); onAccent
 │   ├── ConfirmDialog.tsx       # <dialog> de confirmación (cerrar sesión con pendientes, borrar la cuenta, eliminar)
 │   ├── DeleteProduct.tsx       # "Eliminar producto" al pie del detalle (spec 33) y del modal Editar producto (spec 42:
 │   │                           #   onDeleted se queda en la página, inDialog): botón, motivo y confirmación
@@ -141,7 +163,8 @@ src/
 │   ├── OtherStoreForm.tsx      # Formulario "Otro comercio" de Cargar precio y del carrito (spec 35): nombre, dirección,
 │   │                           #   barrio y la fila del punto (Marcar en el mapa, Quitar, Completar la dirección); con
 │   │                           #   `initial`, "Editar comercio" de Mis aportes (spec 40)
-│   ├── AddressField.tsx        # Campo Dirección con sugerencias de Georef (combobox en el flujo, no flotante)
+│   ├── AddressField.tsx        # Campo Dirección con sugerencias de Georef (combobox en el flujo, no flotante); required
+│   │                           #   y errorId (spec 44)
 │   ├── useAddressSearch.ts     # Hook: sugerencias para lo escrito, con espera de 400 ms
 │   ├── PointMapDialog.tsx      # Modal "Marcar el comercio": pin fijo en el centro y el mapa se mueve
 │   ├── useLeafletMap.ts        # Hook: crea y destruye el mapa de Leaflet (BranchMap y PointMapDialog)
@@ -223,6 +246,12 @@ src/
     ├── photo-store.ts          # IndexedDB `el-changuito`: almacenes photos ({ id, blob, uploaded }) y photo_deletes
     ├── photo-sync.ts           # savePhoto, discardPhoto, syncPhotos (subir, borrar del bucket, limpiar), downloadPhoto,
     │                           #   deleteAllRemotePhotos, clearLocalPhotos, releaseLocalPhotos
+    ├── merchant.ts             # Comercio (spec 44): tipos, RUBROS, MAX_MERCHANT_MEMBERS, validaciones (teléfono, CUIT con
+    │                           #   dígito verificador, apodo, punto), formulario (validateMerchantForm), estado
+    │                           #   (canEditStore, canInvite, statusLabel, statusText), links (invitación, WhatsApp,
+    │                           #   OpenStreetMap), merchantErrorMessage y las llamadas a la base (merchantCall)
+    ├── merchant-admin.ts       # Administración (spec 44): isAdminUser, AdminStore, AdminChange, changedFields,
+    │                           #   adminSections, adminActions, validReason y las llamadas admin_*
     ├── group.ts                # Grupos (spec 22): tipos, funciones puras (defaultNickname, validaciones, inviteUrl,
     │                           #   groupErrorMessage, groupPriceFromRow, latestGroupPrices, groupPricesNear,
     │                           #   groupPriceNote, pendingPriceFromRow), llamadas a las funciones de la base,
@@ -231,7 +260,8 @@ src/
     ├── price-validation.ts     # Validación (spec 23): tipos, priceValidation, myVote, validationSummary,
     │                           #   pendingValidations, votesFromJson, ownVotesByPrice
     ├── app-env.ts              # Entorno del build (spec 32): resolveAppEnv (lo usa next.config.ts), APP_ENV, envLabel,
-    │                           #   installName, pageTitle, iconPath y buildManifest
+    │                           #   installName, pageTitle, iconPath y buildManifest; merchantInstallName,
+    │                           #   merchantIconPath y buildMerchantManifest (Changuito Comercios, spec 44)
     ├── share.ts                # Compartir (spec 30): APP_URL, APP_DESCRIPTION, SHARE_TEXT y whatsappUrl (wa.me)
     ├── product-delete.ts       # Eliminar producto (spec 33): deleteBlockedReason y deleteMessage
     ├── favorites.ts            # Favoritos (spec 37): isFavorite y splitFavorites (los favoritos del más reciente al

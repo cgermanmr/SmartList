@@ -297,6 +297,36 @@ código). Desmarcar un favorito: la tarjeta se va sin aviso y el foco queda en e
 - [ ] **93.** En el celular, en una visita: borrar varios precios seguidos desde **Cargados ahora** con la confirmación
       no resulta incómodo (si lo es, anotarlo para una spec nueva).
 
+### Cuenta de comercio, local y equipo (spec 44)
+
+La migración `20261211000000_comercios.sql` está aplicada (12/12/2026). Antes de probar: ponerle el rol admin a una
+cuenta de prueba por SQL (comando en `supabase/CLAUDE.md`; después, cerrar sesión y volver a entrar).
+
+Verificado en la computadora: las funciones de la base en un Postgres local y descartable (24 comprobaciones:
+validaciones, un comercio a la vez, límite de 10, sacar y cambiar el link, baja, borrar la cuenta del dueño en activo y
+en revisión, sin acceso directo a las tablas, todas las acciones del admin y el rechazo sin rol); la interfaz a 375 px
+con la base simulada (solicitud con mapa, Inicio, Local, Equipo, unirse, `/admin`, la sección Comercio de `/cuenta` y
+la línea nueva de **¿Borrar tu cuenta?**); todas las rutas de El Changuito en la misma URL después del grupo
+`(consulta)`.
+
+- [x] **94.** Con la cuenta de Ana: pedir el alta de un comercio en `/comercio`; Inicio dice "En revisión". Con la
+      cuenta admin, en `/admin` aparece en **Solicitudes** con teléfono, CUIT y mail; **Aprobar**: Ana ve "Activo".
+- [x] **95.** Rechazar con motivo: Ana ve el motivo, corrige en Local y **Enviar de nuevo** lo vuelve a "En revisión".
+- [ ] **96.** Con el comercio activo: Ana comparte el link de invitación y Beto se suma desde `/comercio/unirse`; Beto
+      no ve el teléfono ni el CUIT ni el link. Ana saca a Beto: el link viejo ya no sirve.
+- [x] **97.** Ana edita el comercio activo: en `/admin`, **Cambios por revisar** muestra antes y después; **Revisado**
+      lo saca de la lista.
+- [x] **98.** Suspender y reactivar desde `/admin`; Ana da de baja el comercio y el admin lo reactiva; otra baja y
+      **Baja definitiva**.
+Quedan para después (12/12/2026): completar la 96 con una segunda cuenta y hacer la 99 (con una cuenta de prueba,
+nunca la real), la 100 y la 101.
+
+- [ ] **99.** Borrar la cuenta del dueño de un comercio activo: el comercio queda dado de baja sin dueño, con el
+      equipo; en `/admin`, **Asignar dueño** a Beto y **Reactivar**.
+- [ ] **100.** Instalar Changuito Comercios desde `/comercio` en Android: queda como otra app (nombre, ícono amarillo
+      y abre en `/comercio`), aparte de El Changuito. En el iPhone, el ícono de "Agregar a pantalla de inicio".
+- [ ] **101.** Entrar con Google o con el mail desde `/comercio` y desde `/comercio/unirse`: vuelve a la misma página.
+
 ## Resultados
 
 Pruebas del 25/11/2026 en la computadora (Chrome, build local de `dev` con la base real de Precios Claros, sin
@@ -321,3 +351,8 @@ cuenta). La cámara, el GPS, la falta de permisos y las fallas de red se simular
 | 61 | 25/11 | Parcial: producción sin etiqueta, título "El Changuito" y manifest "El Changuito". Falta la app instalada en Android. |
 | 65 | 25/11 | Parcial: el botón tiene `aria-disabled`, se puede enfocar y `aria-describedby` lee "No se puede eliminar: está en 1 compra de tu historial.". Falta con TalkBack o VoiceOver. |
 | 70 | 25/11 | Parcial: la cantidad de direcciones se anuncia en un `role="status"` y el mapa tiene nombre y el aviso del zoom. Falta con TalkBack o VoiceOver. |
+| 94 | 12/12 | Bien, con la base real y una sola cuenta (dueño y admin a la vez), en el build de desarrollo a 375 px: validación (CUIT inválido, punto), solicitud, Solicitudes con teléfono, CUIT y mail, Aprobar. |
+| 95 | 12/12 | Bien: Rechazar sin motivo no deja; con motivo, el dueño lo ve; Editar y Enviar de nuevo la vuelve a En revisión. |
+| 96 | 12/12 | Parcial: el link aparece solo con el comercio activo; la vista previa abre sin sesión; Generar link nuevo invalida el anterior; con el propio link, "Ya sos parte de este equipo". La base rechaza pedir otro comercio y unirse con un link inválido, `anon` no puede llamar a `admin_*` y nadie lee las tablas directo. Falta la segunda cuenta (sumarse, no ver teléfono ni CUIT, Sacar). |
+| 97 | 12/12 | Bien: nombre y teléfono antes y después; Revisado la saca. |
+| 98 | 12/12 | Bien: Suspender con motivo (el dueño lo ve), Reactivar, baja del dueño (con confirmación), Reactivar con el mismo equipo, otra baja y Baja definitiva (confirma; la base queda sin filas de comercios). En `/cuenta`, la sección Comercio, Administración y la línea de ¿Borrar tu cuenta? con el comercio real. |

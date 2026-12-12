@@ -1,6 +1,6 @@
 # 09 — El Changuito para comercios
 
-- **Estado:** Analizado
+- **Estado:** En curso (spec 44 hecha; specs 45–52 por escribir)
 - **Fase:** 2–3 (requiere backend, roles, código de servidor con secretos y cobros)
 
 > Analizado el 11/12/2026. Reúne y reemplaza al [feature 04](04-promociones-comercios.md) (promociones y productos de
@@ -84,7 +84,7 @@ Por etapas:
 
 | Spec | Nombre | Qué hace | Depende de |
 |---|---|---|---|
-| 44 | Cuenta de comercio, local y equipo | Rol de comerciante; solicitud y aprobación manual; local con dirección y punto (spec 35); invitar empleados con cuenta propia y rol `empleado`; área `/comercio` con layout, nav y manifest propios | 21, 35 |
+| 44 | [Cuenta de comercio, local y equipo](../../specs/44-cuenta-de-comercio-local-y-equipo.md) (hecha) | Rol de comerciante; solicitud y aprobación manual; local con dirección y punto (spec 35); invitar empleados con cuenta propia y rol `empleado`; área `/comercio` con layout, nav y manifest propios | 21, 35 |
 | 45 | Filtro automático de fotos y textos | Edge Function con omni-moderation y Claude con visión; buckets de pendientes y de públicas; cola de revisión manual con rol admin; autor de cada foto, límites y suspensión por empleado; "Denunciar" | 44, 27 |
 | 46 | Precios y productos del comercio | Escanear y cargar precios; alta de productos sin EAN o fuera del catálogo, con foto (por el filtro de la 45); carga seguida al estilo de la spec 41; datos en Supabase | 44, 45, 11, 41 |
 | 47 | Comercios adheridos en la consulta | Tercera fuente en Comercios cercanos, "¿Cuánto sale acá?", el detalle, el mapa y "¿Dónde conviene el carrito?"; orden neutral; "Denunciar precio" | 46, 15, 16, 25 |

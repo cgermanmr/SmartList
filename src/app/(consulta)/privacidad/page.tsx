@@ -101,6 +101,20 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Si tenés un comercio</h2>
+        <p>
+          Al sumar tu comercio en Changuito Comercios se guardan su nombre, el rubro, la dirección, el punto en el mapa,
+          el teléfono de contacto y, si lo ponés, el CUIT. El teléfono, el CUIT y tu mail los ven solo vos y el
+          administrador de El Changuito, para verificar el comercio.
+        </p>
+        <p>
+          Tu equipo ve los nombres que cada uno eligió para el comercio, nunca los mails. Dar de baja el comercio no
+          borra sus datos: quedan por si se reactiva, hasta la baja definitiva, que se pide por mail a la dirección de
+          Contacto.
+        </p>
+      </section>
+
+      <section className="space-y-2">
         <h2 className="text-lg font-semibold">Cómo borrar tus datos</h2>
         <p>
           Eliminar un producto borra sus precios y su foto, también en tus otros dispositivos si tenés cuenta.

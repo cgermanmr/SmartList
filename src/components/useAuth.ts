@@ -1,6 +1,7 @@
 import { User } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { AccountUser, displayName } from '@/lib/auth';
+import { isAdminUser } from '@/lib/merchant-admin';
 import { supabase } from '@/lib/supabase';
 
 export type AuthState =
@@ -10,7 +11,7 @@ export type AuthState =
   | { status: 'in'; user: AccountUser };
 
 function toAccount(user: User): AccountUser {
-  return { id: user.id, name: displayName(user), email: user.email ?? '' };
+  return { id: user.id, name: displayName(user), email: user.email ?? '', admin: isAdminUser(user) };
 }
 
 /** Sesión actual de Supabase; se actualiza al entrar, salir o renovar el token */

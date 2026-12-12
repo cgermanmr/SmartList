@@ -405,6 +405,12 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
   (N)** a `/grupo/validar` (spec 23; no aparece con 0)
 - Fila **Mis aportes** (spec 40, ícono `ClipboardList`) con "N comercios · N productos · N precios", a `/mis-aportes`;
   se ve sin Supabase, sin sesión y con sesión
+- Sección **Comercio** (spec 44, con sesión): sin comercio, "¿Tenés un comercio?" / **Sumá tu comercio**; con
+  comercio, su nombre, la etiqueta de estado y **Ir a Changuito Comercios**; las dos a `/comercio`. Se vuelve a pedir
+  cada vez que se muestra la página. Con rol admin, debajo, **Administración** (`/admin`)
+- **¿Borrar tu cuenta?** suma una línea si sos el dueño de un comercio: "Tu comercio <nombre> queda dado de baja. El
+  equipo y los datos se conservan por si alguien lo reactiva." (activo, suspendido o en baja) o "Se cancela la
+  solicitud de <nombre>." (en revisión o rechazado)
 - Buscar sin productos propios: "Todavía no tenés productos" / "Buscá un producto en Precios Claros o leé su código
   de barras"
 
@@ -531,7 +537,44 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
 - Cálculo en `lib/unit-price.ts` (`toBaseQuantity`, `lotOf`, `unitPrice`, `compare`), sin dependencias de React
 - Cada cambio se guarda en `preciolocal_calculator`; "Nueva comparación" vuelve al estado inicial sin confirmar
 
+## Changuito Comercios (`/comercio`, [SPEC 44](../specs/44-cuenta-de-comercio-local-y-equipo.md))
+- Área propia con su layout (no hidrata el store): **encabezado amarillo** (`accent-400`) con el logo, "Changuito
+  Comercios", la etiqueta DEV/LOCAL en tinta, el nombre del comercio y la cuenta; menú de 3 pestañas (**Inicio**,
+  **Local**, **Equipo**) que solo aparece con comercio. Se instala aparte: `/comercio/manifest.json` (nombre
+  "Changuito Comercios", `scope` y `start_url` `/comercio`, color `accent-400`), íconos `icon-comercio*.svg` (colores
+  invertidos; cinta DEV/LOCAL en tinta) y `comercio/apple-icon.tsx`
+- Sin Supabase: "Changuito Comercios no está disponible". Sin sesión: `SignInForm` (vuelve a
+  `/comercio`). Error al leer: aviso con **Reintentar**
+- **Inicio sin comercio**: formulario de solicitud (`MerchantStoreForm`): nombre, rubro, dirección con sugerencias y
+  **punto en el mapa** (obligatorios), barrio, teléfono de contacto (obligatorio, privado), CUIT (opcional, con dígito
+  verificador) y "Tu nombre en el comercio". El foco va al primer error. **Enviar solicitud**
+- **Inicio con comercio**: etiqueta de estado con ícono y texto (En revisión, Rechazado, Activo, Suspendido, Dado de
+  baja), qué significa y el motivo si lo hay; links a Local y Equipo; **Ir a El Changuito**
+- **Local** (`/comercio/local`): los datos (teléfono y CUIT solo para el dueño). El dueño: **Editar** (en revisión,
+  rechazado, activo o suspendido; con el comercio aprobado, el admin ve el cambio), **Enviar de nuevo** (rechazado),
+  **Cancelar la solicitud** (en revisión o rechazado; confirma y vuelve a la solicitud) y **Dar de baja el comercio**
+  (activo o suspendido; confirma). Aviso "Datos guardados"
+- **Equipo** (`/comercio/equipo`): el dueño, con el comercio activo, ve el **link de invitación** con Copiar,
+  Compartir y **Generar link nuevo** (confirma). Integrantes (hasta 10) con "Vos" y "Dueño"; el dueño puede **Sacar** a
+  un empleado (confirma; también cambia el link). **Tu nombre en el comercio** editable. El empleado: **Salir del
+  comercio** (confirma). En baja o suspendido, los empleados se conservan sin acceso
+- **Unirse** (`/comercio/unirse?c=<código>`): nombre, rubro, barrio y "N integrantes" del comercio; sin sesión, entrar
+  primero; "Tu nombre en el comercio" y **Sumarme**. Avisos: link inválido o cambiado, equipo completo, ya
+  sos parte de este comercio o de otro
+
+## Administración (`/admin`, [SPEC 44](../specs/44-cuenta-de-comercio-local-y-equipo.md))
+- Layout propio con encabezado en tinta "Administración" y **Ir a El Changuito**; `noindex`. Sin sesión, entrar; sin
+  rol admin, "No tenés acceso a esta página."
+- **Solicitudes**: comercios en revisión, con dirección (link a OpenStreetMap), teléfono (llamar y WhatsApp), CUIT y
+  mail del dueño; **Aprobar** y **Rechazar** (motivo obligatorio)
+- **Cambios por revisar**: antes y después de cada campo cambiado en un comercio aprobado; **Revisado**
+- **Comercios**: activos, suspendidos y dados de baja. **Suspender** (activo; motivo obligatorio), **Reactivar**
+  (suspendido, o en baja con dueño), **Asignar dueño** (en baja sin dueño: un integrante o un mail con cuenta) y
+  **Baja definitiva** (solo en baja; confirma y borra el comercio y su equipo). La baja la da el dueño, no el admin
+
 ## Layout y PWA
+- Las páginas de El Changuito están en el grupo de rutas `(consulta)`, cuyo layout pone header, menú y pie;
+  `/comercio` y `/admin` tienen el suyo (spec 44)
 - **Shell** ([SPEC 19](../specs/19-restyling-base-y-navegacion.md)): contenedor flex de alto `dvh`; el scroll es de `<main>`
 - **Header** compacto en `primary-700`: logo y nombre (link a `/`), el botón de WhatsApp, la cuenta y, con productos en el carrito, el total como link
   a `/cart` (`aria-label="Carrito: N productos, total $X"`)
@@ -623,4 +666,6 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
   comercio de cualquier precio o borrarlo, desde Mis aportes, la página del comercio y el detalle (spec 42)
 - [x] Eliminar una compra entera desde Historial (los precios que registró quedan) y confirmación en lugar de Deshacer
   en todos los borrados (spec 43)
+- [x] Cuenta de comercio: solicitud con aprobación del admin, datos del local, equipo de hasta 10 con link de
+  invitación, baja lógica y página `/admin`; Changuito Comercios instalable aparte (spec 44)
 - [ ] Supabase: tiempo real (Fase 2)
