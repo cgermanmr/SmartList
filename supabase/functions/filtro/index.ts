@@ -196,16 +196,14 @@ async function handleText(req: Request, user: User): Promise<Response> {
     return json(req, 200, await filterText(input.text));
   }
 
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count, error: countError } = await admin.from('moderation_texts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id).gte('created_at', since);
-  if (countError) throw countError;
-  if ((count ?? 0) >= MAX_TEXT_CHECKS_PER_HOUR) throw new HttpError(429, FILTER_ERRORS.textLimit);
+  // La reserva cuenta y crea la fila ('revisando') en un solo paso: pedidos simultáneos no pasan el límite
+  const { data: id, error: reserveError } = await admin.rpc('filtro_reserve_text', {
+    p_user_id: user.id, p_kind: input.kind, p_text: input.text, p_max: MAX_TEXT_CHECKS_PER_HOUR,
+  });
+  if (reserveError) throw reserveFailure(reserveError);
 
   const { verdict, result } = await filterText(input.text);
-  const { error } = await admin.from('moderation_texts')
-    .insert({ user_id: user.id, kind: input.kind, text: input.text, verdict, result });
+  const { error } = await admin.from('moderation_texts').update({ verdict, result }).eq('id', id as string);
   if (error) throw error;
   return json(req, 200, { verdict });
 }
@@ -242,6 +240,34 @@ async function membership(userId: string): Promise<Membership | null> {
   return data as unknown as Membership | null;
 }
 
+// Errores de las reservas (filtro_reserve_text / filtro_reserve_photo): una clave por caso → código y texto
+const RESERVE_ERRORS: Record<string, [number, string]> = {
+  no_member: [403, 'No sos parte de un comercio'],
+  store_not_active: [403, FILTER_ERRORS.storeNotActive],
+  suspended: [403, FILTER_ERRORS.suspended],
+  no_permission: [403, FILTER_ERRORS.noPermission],
+  daily_limit: [429, FILTER_ERRORS.dailyLimit],
+  text_limit: [429, FILTER_ERRORS.textLimit],
+};
+
+function reserveFailure(error: { message: string }): Error {
+  const known = RESERVE_ERRORS[error.message];
+  return known ? new HttpError(known[0], known[1]) : new Error(error.message);
+}
+
+async function photoStatus(id: string): Promise<{ status: string; reason: string | null } | null> {
+  const { data, error } = await admin.from('merchant_photos').select('status, reason').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Borra un archivo de un bucket; false si Storage devolvió un error (queda registrado) */
+async function removeFile(bucket: string, path: string): Promise<boolean> {
+  const { error } = await admin.storage.from(bucket).remove([path]);
+  if (error) console.error(`No se pudo borrar ${bucket}/${path}`, error);
+  return !error;
+}
+
 async function handlePhoto(req: Request, user: User): Promise<Response> {
   const form = await req.formData().catch(() => null);
   if (!form) throw new HttpError(400, 'Falta la foto');
@@ -252,53 +278,48 @@ async function handlePhoto(req: Request, user: User): Promise<Response> {
     return json(req, 200, await filterPhoto(bytes, context));
   }
 
-  // Modo comercio: un integrante de un comercio activo con permiso (el dueño no se suspende solo)
-  const member = await membership(user.id);
-  if (!member) throw new HttpError(403, 'No sos parte de un comercio');
-  if (member.merchant_stores.status !== 'activo') throw new HttpError(403, FILTER_ERRORS.storeNotActive);
-  if (member.role !== 'owner' && !member.can_upload_photos) {
-    throw new HttpError(403, member.photo_suspended_at ? FILTER_ERRORS.suspended : FILTER_ERRORS.noPermission);
-  }
+  // Modo comercio: un integrante de un comercio activo con permiso (el dueño no se suspende solo). La reserva revisa
+  // todo y crea la fila pendiente con la fila del integrante bloqueada: cuenta para el límite del día aunque el
+  // filtro no responda, y pedidos simultáneos no pasan el límite
   const { bytes, context } = await readPhoto(form);
-
-  const { count, error: countError } = await admin.from('merchant_photos')
-    .select('id', { count: 'exact', head: true })
-    .eq('uploaded_by', user.id).gte('created_at', argentinaDayStart(new Date()).toISOString());
-  if (countError) throw countError;
-  if ((count ?? 0) >= MAX_PHOTOS_PER_DAY) throw new HttpError(429, FILTER_ERRORS.dailyLimit);
-
-  // La fila se crea antes de filtrar (pendiente): cuenta para el límite del día aunque el filtro no responda
-  const { data: row, error: insertError } = await admin.from('merchant_photos').insert({
-    store_id: member.store_id, uploaded_by: user.id, product_name: context.name, brand: context.brand ?? null,
-    presentation: context.presentation ?? null, ean: context.ean ?? null,
-  }).select('id').single();
-  if (insertError) throw insertError;
-  const id = row.id as string;
-  const path = `${member.store_id}/${id}.jpg`;
+  const { data: reserved, error: reserveError } = await admin.rpc('filtro_reserve_photo', {
+    p_user_id: user.id, p_name: context.name, p_brand: context.brand ?? null,
+    p_presentation: context.presentation ?? null, p_ean: context.ean ?? null,
+    p_day_start: argentinaDayStart(new Date()).toISOString(), p_max: MAX_PHOTOS_PER_DAY,
+  });
+  if (reserveError) throw reserveFailure(reserveError);
+  const { id, storeId } = reserved as { id: string; storeId: string };
+  const path = `${storeId}/${id}.jpg`;
 
   const { status, reason, result } = await filterPhoto(bytes, context);
 
   // Aprobada → bucket público; dudosa o pendiente → pendientes; rechazada → no se guarda el archivo
-  if (status !== 'rechazada') {
-    const bucket = status === 'aprobada' ? PUBLIC_BUCKET : PENDING_BUCKET;
+  const bucket = status === 'rechazada' ? null : status === 'aprobada' ? PUBLIC_BUCKET : PENDING_BUCKET;
+  if (bucket) {
     const { error: uploadError } = await admin.storage.from(bucket).upload(path, bytes, {
       contentType: 'image/jpeg',
       cacheControl: status === 'aprobada' ? PUBLIC_CACHE_SECONDS : undefined,
     });
     if (uploadError) {
-      await admin.from('merchant_photos').delete().eq('id', id);
+      await admin.from('merchant_photos').delete().eq('id', id).eq('status', 'pendiente');
       throw new HttpError(500, 'No se pudo guardar la foto. Probá de nuevo.');
     }
   }
 
+  // Mientras el filtro revisaba, la foto ya estaba en Por revisar: si el dueño decidió antes, manda su decisión
   const decided = status === 'aprobada' || status === 'rechazada';
-  const { error: updateError } = await admin.from('merchant_photos').update({
+  const { data: updated, error: updateError } = await admin.from('merchant_photos').update({
     status, reason: reason ?? null, filter_result: result,
     decided_at: decided ? new Date().toISOString() : null, decided_as: decided ? 'filtro' : null,
-  }).eq('id', id);
+  }).eq('id', id).eq('status', 'pendiente').is('decided_at', null).select('id');
   if (updateError) throw updateError;
+  if (updated?.length) return json(req, 200, { id, status, reason: reason ?? null });
 
-  return json(req, 200, { id, status, reason: reason ?? null });
+  const current = await photoStatus(id);
+  if (bucket && !(bucket === PUBLIC_BUCKET && current?.status === 'aprobada')) {
+    await removeFile(bucket, path);
+  }
+  return json(req, 200, { id, status: current?.status ?? status, reason: current?.reason ?? null });
 }
 
 // ── /decidir ─────────────────────────────────────────────────
@@ -330,13 +351,18 @@ async function handleDecide(req: Request, user: User): Promise<Response> {
     decided_at: new Date().toISOString(), decided_by: user.id, decided_as: owner ? 'owner' : 'admin',
   };
 
+  // Retirar borra el archivo antes de cambiar el estado: si el borrado falla, la foto sigue publicada y se puede
+  // retirar de nuevo (nunca queda "retirada" con el archivo a la vista)
   if (action === 'retirar') {
+    if (photo.status !== 'aprobada') throw new HttpError(409, 'La foto no está publicada');
+    if (!await removeFile(PUBLIC_BUCKET, path)) {
+      throw new HttpError(500, 'No se pudo retirar la foto. Probá de nuevo.');
+    }
     const { data: updated, error: updateError } = await admin.from('merchant_photos')
       .update({ status: 'retirada', reason, ...decision })
       .eq('id', photo.id).eq('status', 'aprobada').select('id');
     if (updateError) throw updateError;
     if (!updated?.length) throw new HttpError(409, 'La foto no está publicada');
-    await admin.storage.from(PUBLIC_BUCKET).remove([path]);
     return json(req, 200, { status: 'retirada' });
   }
 
@@ -358,8 +384,14 @@ async function handleDecide(req: Request, user: User): Promise<Response> {
     .update({ status, reason: action === 'aprobar' ? null : reason, ...decision })
     .eq('id', photo.id).in('status', ['dudosa', 'pendiente']).select('id');
   if (updateError) throw updateError;
-  if (!updated?.length) throw new HttpError(409, 'La foto ya no está por revisar');
-  await admin.storage.from(PENDING_BUCKET).remove([path]);
+  if (!updated?.length) {
+    // Otro decidió antes: si no quedó aprobada, el archivo recién publicado no puede quedar a la vista
+    if (action === 'aprobar' && (await photoStatus(photo.id))?.status !== 'aprobada') {
+      await removeFile(PUBLIC_BUCKET, path);
+    }
+    throw new HttpError(409, 'La foto ya no está por revisar');
+  }
+  await removeFile(PENDING_BUCKET, path);
   return json(req, 200, { status });
 }
 

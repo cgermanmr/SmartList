@@ -37,7 +37,8 @@ completo, reglas y números medidos en la [SPEC 08](../specs/08-base-sepa-supaba
 | `merchant_members` | Equipo (spec 44): `store_id`, `user_id` (único: un comercio a la vez; cascada al borrar la cuenta), `role` (`owner` / `employee`, un solo dueño por comercio), `nickname` (1–30), `joined_at` y, desde la spec 45, `can_upload_photos`, `photo_rejections_in_row` y `photo_suspended_at`. Trigger `merchant_members_after_delete`: si se va el dueño, una solicitud (`solicitado` / `rechazado`) se borra y un comercio pasa a `baja` sin dueño ("Cuenta del dueño borrada") |
 | `merchant_store_changes` | Cambios de datos de un comercio aprobado (spec 44): `store_id`, `changed_by`, `before` y `after` (JSON), `changed_at` y `reviewed_at` |
 | `merchant_photos` | Fotos de los comercios (spec 45): `store_id`, `uploaded_by` (null si se borró la cuenta), `product_name` (1–80), `brand`, `presentation`, `ean` (GTIN-13), `status` (`pendiente` / `aprobada` / `dudosa` / `rechazada` / `retirada`), `reason` (`no_es_el_producto` / `contenido_no_permitido` / `mala_calidad`), `filter_result` (JSON de las dos capas), `created_at`, `decided_at`, `decided_by` y `decided_as` (`filtro` / `owner` / `admin`). Trigger `merchant_photos_after_decision`: una aprobada vuelve a cero la cuenta de rechazos seguidos del autor; una rechazada o retirada suma uno y, con 3, el empleado pierde `can_upload_photos` (el dueño no) |
-| `moderation_texts` | Veredictos del filtro sobre textos (spec 45): `user_id`, `kind` (`nombre_comercio`), `text` (normalizado), `verdict` (`aprobado` / `rechazado` / `sin_revisar`), `result` y `created_at`. Solo la escribe la Edge Function |
+| `moderation_texts` | Veredictos del filtro sobre textos (spec 45): `user_id`, `kind` (`nombre_comercio`), `text` (normalizado), `verdict` (`aprobado` / `rechazado` / `sin_revisar`, y `revisando` mientras la Edge Function espera al filtro), `result` y `created_at`. Solo la escribe la Edge Function |
+| `merchant_photo_strikes` | Estado de fotos de un empleado que salió del comercio o lo sacaron (spec 45): `store_id`, `user_id`, `can_upload_photos`, `photo_rejections_in_row` y `photo_suspended_at`; solo si tenía rechazos o no tenía permiso. Al volver al mismo comercio lo recupera (trigger `merchant_members_restore_strikes`) y la fila se borra. Cascada con el comercio y con la cuenta |
 
 - **Storage** (spec 27): bucket **privado** `fotos-propias`, JPEG de hasta 300 KB (`file_size_limit` 307200,
   `allowed_mime_types` `image/jpeg`), un archivo por foto en `<user_id>/<id>.jpg`. Políticas en `storage.objects`
@@ -69,9 +70,13 @@ completo, reglas y números medidos en la [SPEC 08](../specs/08-base-sepa-supaba
   permiso también levanta la suspensión). `my_merchant_store` suma `photosToReview` (dueño) y el permiso de fotos de
   cada integrante (el empleado solo ve el suyo). Del admin, `admin_recent_photos` (las últimas 50 aprobadas) y, en
   `admin_merchant_stores`, `nameCheck` y `ownerPhotoRejections`. `request_merchant_store` y `update_merchant_store`
-  (si cambia el nombre) exigen una fila de `moderation_texts` del usuario con ese nombre, de los últimos 15 minutos y
-  no rechazada ("Ese nombre no está permitido. Elegí otro." / "Falta revisar el nombre. Probá de nuevo."), guardan
-  el nombre normalizado (`merchant_normalize_name`, igual que `normalizeText`) y ponen `name_check`
+  (si cambia el nombre) exigen una fila de `moderation_texts` del usuario con ese nombre, de los últimos 15 minutos,
+  `aprobado` o `sin_revisar`, y ningún rechazo en esa ventana ("Ese nombre no está permitido. Elegí otro." / "Falta
+  revisar el nombre. Probá de nuevo."), guardan el nombre normalizado (`merchant_normalize_name`, igual que
+  `normalizeText`) y ponen `name_check`. Solo para la Edge Function (`service_role`): `filtro_reserve_text` (cuenta
+  las de la última hora y reserva una fila `revisando`, con un bloqueo por usuario) y `filtro_reserve_photo` (con la
+  fila del integrante bloqueada, revisa comercio activo, permiso y límite del día, y crea la foto `pendiente`); sus
+  errores son claves (`text_limit`, `daily_limit`, `suspended`…) que la función traduce
 - **Rol admin** (spec 44): `is_admin()` lee `auth.jwt()->'app_metadata'->>'role' = 'admin'`. Se pone por SQL (el
   usuario no puede cambiar su `app_metadata`), y la persona tiene que cerrar sesión y volver a entrar para que el
   token lo traiga:

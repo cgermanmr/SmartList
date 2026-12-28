@@ -282,17 +282,26 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
     (`supabase/functions/_shared/filtro-reglas.ts`, que Vitest incluye): alguna capa rechaza → **rechazada**; alguna
     falló (error, sin clave o más de 20 s) → **pendiente**; Claude dice dudosa → **dudosa**; si no → **aprobada**. Los
     textos: `rechazado`, `sin_revisar` o `aprobado`.
-  - **Fotos**: llegan comprimidas con `compressPhoto` (spec 27). La fila se crea `pendiente` antes de filtrar (cuenta
-    para el límite de 50 por día desde las 0 h de Argentina, `argentinaDayStart`); la aprobada va al bucket público
-    `fotos-comercios`, la dudosa o pendiente al privado `fotos-comercios-pendientes` y la rechazada no se guarda.
-    `/filtro/decidir`: el dueño aprueba (copia al público), rechaza o retira; el admin de El Changuito solo retira.
+  - **Fotos**: llegan comprimidas con `compressPhoto` (spec 27). `filtro_reserve_photo` revisa el permiso y el límite
+    de 50 por día (desde las 0 h de Argentina, `argentinaDayStart`) y crea la fila `pendiente` en un solo paso, con la
+    fila del integrante bloqueada: pedidos simultáneos no pasan el límite, y la fila cuenta aunque el filtro no
+    responda. La aprobada va al bucket público `fotos-comercios`, la dudosa o pendiente al privado
+    `fotos-comercios-pendientes` y la rechazada no se guarda. El resultado del filtro solo se guarda si la foto sigue
+    `pendiente`: si el dueño decidió mientras el filtro revisaba, manda su decisión y el archivo subido se borra.
+    `/filtro/decidir`: el dueño aprueba (copia al público; si otro decidió antes, lo copiado se borra), rechaza o
+    retira; el admin de El Changuito solo retira. Retirar borra el archivo antes de cambiar el estado: si el borrado
+    falla, la foto sigue publicada y se puede retirar de nuevo.
   - **Quién sube**: un integrante de un comercio activo con `can_upload_photos`. El trigger
     `merchant_photos_after_decision` cuenta los rechazos seguidos del autor (una aprobada vuelve a cero); con 3, el
     empleado pierde el permiso y el dueño se lo devuelve en Equipo. El dueño no se suspende solo: `/admin` lo marca.
+    Un empleado con rechazos o sin permiso que sale del comercio (o al que sacan) deja su estado en
+    `merchant_photo_strikes` y lo recupera si vuelve: salir y volver con el link no levanta la suspensión.
   - **Nombre del comercio**: `MerchantStoreForm` llama a `/filtro/texto` antes de guardar (solo si el nombre cambió;
-    reusa un veredicto de hace menos de 10 minutos). La función anota el veredicto en `moderation_texts`, y
-    `request_merchant_store` / `update_merchant_store` exigen esa fila (mismo usuario y texto, últimos 15 minutos, no
-    rechazada): llamar a la base sin pasar por el filtro falla. El nombre se normaliza igual en los tres lugares
+    reusa un veredicto de hace menos de 10 minutos). La función reserva la revisión en `moderation_texts`
+    (`filtro_reserve_text`: hasta 30 por hora, `revisando`) y le pone el veredicto, y `request_merchant_store` /
+    `update_merchant_store` exigen esa fila (mismo usuario y texto, últimos 15 minutos, `aprobado` o `sin_revisar`):
+    llamar a la base sin pasar por el filtro falla. Un rechazo en esos 15 minutos manda aunque haya otra revisión
+    después: reintentar no hace pasar un nombre rechazado. El nombre se normaliza igual en los tres lugares
     (`normalizeStoreName`, `normalizeText`, `merchant_normalize_name`). `sin_revisar` deja guardar y marca
     `name_check` para el admin.
   - **App**: `lib/filtro.ts` (tipos, textos de motivos y estados, `filterPhoto` / `filterText` / `decidePhoto` con

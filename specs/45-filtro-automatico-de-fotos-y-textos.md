@@ -528,6 +528,19 @@ Tomadas al implementar:
 - **El formulario reusa un veredicto de hace menos de 10 minutos** para el mismo nombre: reintentar después de un
   error de conexión no gasta otra revisión.
 
+Correcciones de la revisión de seguridad (migración `20261228000000_filtro_seguridad.sql` y la Edge Function):
+
+- **Salir y volver no levanta la suspensión**: el estado de fotos de un empleado que sale o al que sacan queda en
+  `merchant_photo_strikes` y lo recupera si vuelve al mismo comercio.
+- **El rechazo de un nombre manda** durante los 15 minutos, aunque otra revisión del mismo nombre diga aprobado o
+  sin revisar: reintentar no hace pasar un insulto.
+- **Los límites se reservan antes de filtrar** (`filtro_reserve_text` y `filtro_reserve_photo`): la cuenta y el
+  alta de la fila van juntas, y pedidos simultáneos no pasan los 30 textos por hora ni las 50 fotos por día.
+- **La decisión del dueño gana al filtro**: si el dueño decide mientras el filtro revisa, el resultado del filtro no
+  se guarda y el archivo subido se borra. Al aprobar, si otro decidió antes, se borra la copia publicada.
+- **Retirar borra el archivo antes de cambiar el estado**: si el borrado falla, la foto sigue publicada y se puede
+  retirar de nuevo.
+
 ## Riesgos
 
 | Riesgo | Mitigación |
