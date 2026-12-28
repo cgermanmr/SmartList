@@ -295,7 +295,8 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
     `merchant_photos_after_decision` cuenta los rechazos seguidos del autor (una aprobada vuelve a cero); con 3, el
     empleado pierde el permiso y el dueño se lo devuelve en Equipo. El dueño no se suspende solo: `/admin` lo marca.
     Un empleado con rechazos o sin permiso que sale del comercio (o al que sacan) deja su estado en
-    `merchant_photo_strikes` y lo recupera si vuelve: salir y volver con el link no levanta la suspensión.
+    `merchant_photo_strikes` y lo recupera si vuelve: salir y volver con el link no levanta la suspensión. Las
+    decisiones sobre sus fotos que llegan después de que salió también se cuentan ahí (con 3, vuelve suspendido).
   - **Nombre del comercio**: `MerchantStoreForm` llama a `/filtro/texto` antes de guardar (solo si el nombre cambió;
     reusa un veredicto de hace menos de 10 minutos). La función reserva la revisión en `moderation_texts`
     (`filtro_reserve_text`: hasta 30 por hora, `revisando`) y le pone el veredicto, y `request_merchant_store` /

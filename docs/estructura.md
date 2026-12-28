@@ -40,7 +40,9 @@ supabase/
 │                               #   20261213110740_filtro_nombre.sql (el nombre exige el veredicto; va después de
 │                               #   desplegar la función, spec 45),
 │                               #   20261228000000_filtro_seguridad.sql (rechazos de quien sale, el rechazo del nombre
-│                               #   manda y reservas de los límites, spec 45)
+│                               #   manda y reservas de los límites, spec 45),
+│                               #   20261228000001_filtro_suspension_fuera.sql (las decisiones sobre fotos de quien
+│                               #   ya salió también cuentan, spec 45)
 ├── functions/                  # Edge Functions (Deno; fuera de tsconfig y ESLint salvo _shared/)
 │   ├── filtro/index.ts         # Filtro de fotos y textos (spec 45): /foto, /texto y /decidir; omni-moderation y Claude
 │   └── _shared/filtro-reglas.ts # Lógica pura del filtro con tests (filtro-reglas.test.ts): combinación de capas,

@@ -531,7 +531,9 @@ Tomadas al implementar:
 Correcciones de la revisión de seguridad (migración `20261228000000_filtro_seguridad.sql` y la Edge Function):
 
 - **Salir y volver no levanta la suspensión**: el estado de fotos de un empleado que sale o al que sacan queda en
-  `merchant_photo_strikes` y lo recupera si vuelve al mismo comercio.
+  `merchant_photo_strikes` y lo recupera si vuelve al mismo comercio. Los rechazos de sus fotos que el dueño decide
+  después de que salió también se suman ahí (migración `20261228000001_filtro_suspension_fuera.sql`), y guardar ese
+  estado bloquea la fila del integrante para no perder una decisión simultánea.
 - **El rechazo de un nombre manda** durante los 15 minutos, aunque otra revisión del mismo nombre diga aprobado o
   sin revisar: reintentar no hace pasar un insulto.
 - **Los límites se reservan antes de filtrar** (`filtro_reserve_text` y `filtro_reserve_photo`): la cuenta y el
