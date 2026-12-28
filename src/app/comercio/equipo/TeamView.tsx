@@ -1,13 +1,13 @@
 'use client';
 
-import { Check, Copy, LogOut, RefreshCw, Share2, UserMinus } from 'lucide-react';
+import { Check, CircleAlert, Copy, LogOut, RefreshCw, Share2, UserMinus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useId, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { initialOf } from '@/lib/format';
 import {
   canInvite, leaveMerchantStore, MAX_MERCHANT_MEMBERS, MerchantMember, merchantInviteUrl, MyMerchantStore,
-  regenerateMerchantInvite, removeMerchantMember, setMerchantNickname, validMerchantNickname,
+  regenerateMerchantInvite, removeMerchantMember, setMemberPhotoUpload, setMerchantNickname, validMerchantNickname,
 } from '@/lib/merchant';
 import { useMerchant } from '../MerchantContext';
 
@@ -91,6 +91,13 @@ export default function TeamView({ store }: { store: MyMerchantStore }) {
               canRemove={owner && active && member.role === 'employee'}
               busy={busy === `remove-${member.userId}`}
               onRemove={() => setConfirming({ kind: 'remove', member })}
+              photos={member.role === 'employee' && (owner || member.isMe)
+                ? { viewer: owner ? 'owner' : 'self', editable: owner && active, busy: busy === `photos-${member.userId}` }
+                : null}
+              onTogglePhotos={() => {
+                const { userId } = member;
+                void run('members', `photos-${userId}`, () => setMemberPhotoUpload(userId, !member.canUploadPhotos));
+              }}
             />
           ))}
         </ul>
@@ -237,27 +244,89 @@ interface MemberRowProps {
   canRemove: boolean;
   busy: boolean;
   onRemove: () => void;
+  /** Permiso de subir fotos (spec 45): el dueño lo ve en cada empleado y el empleado en su fila; null, nada */
+  photos: { viewer: 'owner' | 'self'; editable: boolean; busy: boolean } | null;
+  onTogglePhotos: () => void;
 }
 
-function MemberRow({ member, canRemove, busy, onRemove }: MemberRowProps) {
+function MemberRow({ member, canRemove, busy, onRemove, photos, onTogglePhotos }: MemberRowProps) {
   const notes = [member.isMe && 'Vos', member.role === 'owner' && 'Dueño'].filter(Boolean).join(' · ');
   return (
-    <li className="flex min-h-14 items-center gap-3 py-2">
-      <span aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-100 font-display font-semibold text-primary-800">
-        {initialOf(member.nickname)}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{member.nickname}</p>
-        {notes && <p className="text-sm text-gray-600">{notes}</p>}
+    <li className="py-2">
+      <div className="flex min-h-14 items-center gap-3">
+        <span aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-100 font-display font-semibold text-primary-800">
+          {initialOf(member.nickname)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{member.nickname}</p>
+          {notes && <p className="text-sm text-gray-600">{notes}</p>}
+        </div>
+        {canRemove && (
+          <button type="button" onClick={onRemove} disabled={busy} aria-label={`Sacar a ${member.nickname} del equipo`}
+            className={`${TEXT_BUTTON} shrink-0 text-red-700 hover:bg-red-50`}>
+            <UserMinus aria-hidden="true" className="size-4" /> Sacar
+          </button>
+        )}
       </div>
-      {canRemove && (
-        <button type="button" onClick={onRemove} disabled={busy} aria-label={`Sacar a ${member.nickname} del equipo`}
-          className={`${TEXT_BUTTON} shrink-0 text-red-700 hover:bg-red-50`}>
-          <UserMinus aria-hidden="true" className="size-4" /> Sacar
-        </button>
+      {photos && (
+        <div className="pl-13">
+          {photos.viewer === 'owner'
+            ? <OwnerPhotoPermission member={member} editable={photos.editable} busy={photos.busy} onToggle={onTogglePhotos} />
+            : <OwnPhotoPermission member={member} />}
+        </div>
       )}
     </li>
+  );
+}
+
+// ── Permiso de subir fotos (spec 45) ─────────────────────────
+
+const SUSPENDED_NOTE = 'flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-900';
+
+/** El dueño: interruptor con el comercio activo; si no, el permiso de solo lectura */
+function OwnerPhotoPermission({ member, editable, busy, onToggle }: {
+  member: MerchantMember; editable: boolean; busy: boolean; onToggle: () => void;
+}) {
+  const allowed = member.canUploadPhotos === true;
+  return (
+    <>
+      {editable ? (
+        <button type="button" role="switch" aria-checked={allowed} onClick={onToggle} disabled={busy}
+          aria-label={`${member.nickname} puede subir fotos`}
+          className="-ml-1 inline-flex min-h-11 items-center gap-3 rounded-xl px-1 text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50">
+          <span aria-hidden="true"
+            className={`relative inline-flex h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${allowed ? 'bg-primary-700' : 'bg-gray-300'}`}>
+            <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${allowed ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
+          </span>
+          <span className="text-sm font-semibold">{busy ? 'Guardando…' : 'Puede subir fotos'}</span>
+        </button>
+      ) : (
+        <p className="text-sm text-gray-700">{allowed ? 'Puede subir fotos' : 'No puede subir fotos'}</p>
+      )}
+      {member.photoSuspendedAt && (
+        <p className={SUSPENDED_NOTE}>
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> Subida suspendida: 3 fotos rechazadas seguidas
+        </p>
+      )}
+    </>
+  );
+}
+
+/** El empleado, en su propia fila */
+function OwnPhotoPermission({ member }: { member: MerchantMember }) {
+  if (member.photoSuspendedAt) {
+    return (
+      <p className={SUSPENDED_NOTE}>
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        Tu subida de fotos está suspendida: 3 fotos rechazadas seguidas. Hablá con el dueño.
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-gray-700">
+      {member.canUploadPhotos ? 'Podés subir fotos' : 'El dueño te sacó el permiso de subir fotos'}
+    </p>
   );
 }
 

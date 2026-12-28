@@ -35,7 +35,14 @@ supabase/
 │                               #   20261123000003_validacion.sql (votos, spec 23),
 │                               #   20261124000000_validacion_endurecer.sql (huella del precio votado, spec 23),
 │                               #   20261211000000_comercios.sql (comercios, equipo, cambios y funciones del admin, spec 44),
-│                               #   20261212000000_comercios_aprobar_version.sql (Aprobar solo los datos vistos, spec 44)
+│                               #   20261212000000_comercios_aprobar_version.sql (Aprobar solo los datos vistos, spec 44),
+│                               #   20261213110739_filtro.sql (fotos, textos, buckets y permiso de fotos, spec 45),
+│                               #   20261213110740_filtro_nombre.sql (el nombre exige el veredicto; va después de
+│                               #   desplegar la función, spec 45)
+├── functions/                  # Edge Functions (Deno; fuera de tsconfig y ESLint salvo _shared/)
+│   ├── filtro/index.ts         # Filtro de fotos y textos (spec 45): /foto, /texto y /decidir; omni-moderation y Claude
+│   └── _shared/filtro-reglas.ts # Lógica pura del filtro con tests (filtro-reglas.test.ts): combinación de capas,
+│                               #   validaciones, día de Argentina, prompts y esquemas de salida de Claude
 └── prod-ca-2021.crt            # Certificado público de Supabase para la conexión SSL
 public/
 ├── icon.svg                    # Ícono de la app y favicon (changuito amarillo sobre berenjena)
@@ -89,15 +96,17 @@ src/
 │   ├── comercio/               # Changuito Comercios (spec 44): layout.tsx (encabezado amarillo, MerchantProvider, menú,
 │   │                           #   manifest y theme propios), MerchantContext.tsx (sesión y comercio; useRefreshOnShow),
 │   │                           #   MerchantGate.tsx (sin Supabase, sin sesión, error, sin comercio), MerchantNav.tsx
-│   │                           #   (Inicio, Local, Equipo), MerchantStoreName.tsx, page.tsx (Inicio) + RequestStore.tsx
-│   │                           #   (solicitud) + MerchantHome.tsx (estado), MerchantStoreForm.tsx (datos y punto en el
-│   │                           #   mapa), apple-icon.tsx, manifest.json/route.ts (buildMerchantManifest); local/: page.tsx +
+│   │                           #   (Inicio, Local, Equipo y Fotos solo para el dueño), MerchantStoreName.tsx, page.tsx
+│   │                           #   (Inicio) + RequestStore.tsx (solicitud) + MerchantHome.tsx (estado y avisos del
+│   │                           #   dueño), MerchantStoreForm.tsx (datos, punto en el mapa y nombre por el filtro),
+│   │                           #   apple-icon.tsx, manifest.json/route.ts (buildMerchantManifest); local/: page.tsx +
 │   │                           #   LocalView.tsx (datos, Editar, Enviar de nuevo, Cancelar, Dar de baja); equipo/: page.tsx
-│   │                           #   + TeamView.tsx (invitación, integrantes, Sacar, apodo, Salir); unirse/: page.tsx
-│   │                           #   (Suspense) + JoinMerchant.tsx (useSearchParams: ?c=<código>)
+│   │                           #   + TeamView.tsx (invitación, integrantes, Sacar, Puede subir fotos, apodo, Salir);
+│   │                           #   fotos/: page.tsx + PhotosView.tsx (spec 45: Por revisar, Publicadas, Retiradas);
+│   │                           #   unirse/: page.tsx (Suspense) + JoinMerchant.tsx (useSearchParams: ?c=<código>)
 │   ├── admin/                  # Administración (spec 44): layout.tsx (noindex), page.tsx (sin sesión, sin acceso) +
 │   │                           #   AdminPanel.tsx (Solicitudes, Cambios por revisar, Comercios; motivo, asignar dueño,
-│   │                           #   baja definitiva)
+│   │                           #   baja definitiva; Fotos publicadas, spec 45) + FilterTester.tsx (Probar el filtro)
 │   └── not-found.tsx           # Redirige a /
 ├── assets/                     # Rubik-SemiBold.ttf (OFL, Rubik-OFL.txt) para opengraph-image: el build no la descarga
 ├── components/
@@ -107,6 +116,8 @@ src/
 │   │                           #   y /comercio)
 │   ├── AppleIconImage.tsx      # appleIcon({ background, color, band }): el PNG del iPhone de El Changuito y de Comercios
 │   ├── MerchantStatusBadge.tsx # Etiqueta de estado del comercio con ícono y texto (spec 44); TONE_CLASS y TONE_ICON
+│   ├── FilterBadge.tsx         # Veredicto del filtro (estado de una foto o de un texto) con ícono y texto (spec 45)
+│   ├── MerchantPhotoCard.tsx   # Una foto de un comercio (spec 45): Aprobar, Rechazar o Retirar con motivo y confirmación
 │   ├── useMyMerchantStore.ts   # Hook: el comercio propio en /cuenta; se vuelve a pedir al mostrarse (spec 44)
 │   ├── WhatsAppButton.tsx      # Link de WhatsApp para compartir la app (spec 30)
 │   ├── WhatsAppIcon.tsx        # Logo de WhatsApp en SVG propio (currentColor)
@@ -250,9 +261,12 @@ src/
     ├── merchant.ts             # Comercio (spec 44): tipos, RUBROS, MAX_MERCHANT_MEMBERS, validaciones (teléfono, CUIT con
     │                           #   dígito verificador, apodo, punto), formulario (validateMerchantForm), estado
     │                           #   (canEditStore, canInvite, statusLabel, statusText), links (invitación, WhatsApp,
-    │                           #   OpenStreetMap), merchantErrorMessage y las llamadas a la base (merchantCall)
+    │                           #   OpenStreetMap), merchantErrorMessage y las llamadas a la base (merchantCall); spec 45:
+    │                           #   normalizeStoreName, setMemberPhotoUpload y myMerchantPhotos
     ├── merchant-admin.ts       # Administración (spec 44): isAdminUser, AdminStore, AdminChange, changedFields,
-    │                           #   adminSections, adminActions, validReason y las llamadas admin_*
+    │                           #   adminSections, adminActions, validReason, filterFlags (spec 45) y las llamadas admin_*
+    ├── filtro.ts               # Filtro (spec 45): tipos, REJECT_REASONS, textos de estados y autores, filterPhoto,
+    │                           #   filterText, decidePhoto (Edge Function) y URLs de las fotos (firmadas y públicas)
     ├── group.ts                # Grupos (spec 22): tipos, funciones puras (defaultNickname, validaciones, inviteUrl,
     │                           #   groupErrorMessage, groupPriceFromRow, latestGroupPrices, groupPricesNear,
     │                           #   groupPriceNote, pendingPriceFromRow), llamadas a las funciones de la base,

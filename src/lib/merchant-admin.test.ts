@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adminActions, adminSections, AdminStore, changedFields, isAdminUser, validReason } from './merchant-admin';
+import { adminActions, adminSections, AdminStore, changedFields, filterFlags, isAdminUser, validReason } from './merchant-admin';
 
 function store(overrides: Partial<AdminStore>): AdminStore {
   return {
@@ -7,6 +7,7 @@ function store(overrides: Partial<AdminStore>): AdminStore {
     phone: '1145678901', cuit: null, version: 'v1', status: 'activo', statusReason: null, requestedAt: '2026-12-10T10:00:00Z',
     approvedAt: null, statusChangedAt: '2026-12-10T10:00:00Z', ownerEmail: 'a@x.com',
     members: [{ userId: 'u1', nickname: 'Pepe', role: 'owner', joinedAt: '2026-12-10T10:00:00Z' }], pendingChanges: 0,
+    nameCheck: 'aprobado', ownerPhotoRejections: 0,
     ...overrides,
   };
 }
@@ -64,5 +65,20 @@ describe('validReason', () => {
     expect(validReason('  ')).toBe(false);
     expect(validReason('Falta la altura')).toBe(true);
     expect(validReason('a'.repeat(201))).toBe(false);
+  });
+});
+
+describe('filterFlags', () => {
+  it('sin marcas con el nombre aprobado y menos de 3 rechazos', () => {
+    expect(filterFlags(store({ ownerPhotoRejections: 2 }))).toEqual([]);
+    expect(filterFlags(store({ nameCheck: null, ownerPhotoRejections: null }))).toEqual([]);
+  });
+
+  it('3 rechazos seguidos del dueño y el nombre sin revisar', () => {
+    expect(filterFlags(store({ ownerPhotoRejections: 3, nameCheck: 'sin_revisar' }))).toEqual([
+      'El dueño tiene 3 fotos rechazadas seguidas',
+      'El filtro no revisó el nombre',
+    ]);
+    expect(filterFlags(store({ ownerPhotoRejections: 5 }))).toEqual(['El dueño tiene 3 fotos rechazadas seguidas']);
   });
 });

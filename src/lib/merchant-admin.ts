@@ -1,3 +1,4 @@
+import { MAX_REJECTIONS_IN_ROW, type MerchantPhoto } from './filtro';
 import { merchantCall, MerchantRole, MerchantStatus, Rubro } from './merchant';
 
 // ── Administración de comercios (spec 44) ────────────────────
@@ -36,6 +37,10 @@ export interface AdminStore {
   ownerEmail: string | null;
   members: AdminMember[];
   pendingChanges: number;
+  /** Veredicto del filtro sobre el nombre (spec 45); null en los comercios de antes */
+  nameCheck: 'aprobado' | 'sin_revisar' | null;
+  /** Fotos rechazadas seguidas del dueño; null sin dueño */
+  ownerPhotoRejections: number | null;
 }
 
 export type ChangeData = Partial<Record<'name' | 'rubro' | 'address' | 'barrio' | 'lat' | 'lng' | 'phone' | 'cuit', string | number | null>>;
@@ -99,6 +104,14 @@ export function adminActions(store: Pick<AdminStore, 'status' | 'ownerEmail' | '
   }
 }
 
+/** Las marcas del filtro en un comercio (spec 45) */
+export function filterFlags(store: Pick<AdminStore, 'nameCheck' | 'ownerPhotoRejections'>): string[] {
+  const flags: string[] = [];
+  if ((store.ownerPhotoRejections ?? 0) >= MAX_REJECTIONS_IN_ROW) flags.push('El dueño tiene 3 fotos rechazadas seguidas');
+  if (store.nameCheck === 'sin_revisar') flags.push('El filtro no revisó el nombre');
+  return flags;
+}
+
 export function validReason(text: string): boolean {
   const length = text.trim().length;
   return length >= 1 && length <= 200;
@@ -140,4 +153,9 @@ export async function reviewMerchantChange(changeId: string): Promise<void> {
 
 export async function deleteMerchantStore(storeId: string): Promise<void> {
   await merchantCall('admin_delete_merchant_store', { p_store_id: storeId });
+}
+
+/** Las últimas 50 fotos publicadas de todos los comercios, con el nombre del comercio (spec 45) */
+export async function fetchAdminRecentPhotos(): Promise<MerchantPhoto[]> {
+  return (await merchantCall<MerchantPhoto[] | null>('admin_recent_photos')) ?? [];
 }

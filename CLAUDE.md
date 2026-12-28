@@ -46,6 +46,7 @@ comercios/barrios, armen un carrito de compras comparando contra precios anterio
 | ESLint | ^9 | Lint (`eslint-config-next`: core-web-vitals + typescript + reglas del React Compiler) |
 | Node.js | ≥ 24 | Runtime (local, CI y Vercel); los scripts del ETL corren como `.ts` sin compilar |
 | Supabase | CLI ^2 | Postgres de la base SEPA: migraciones en `supabase/migrations/`, carga con `pg` |
+| Supabase Edge Functions | Deno | `supabase/functions/filtro` (spec 45): filtro de fotos y textos de los comercios con OpenAI omni-moderation y Claude Haiku 5.5 (`@anthropic-ai/sdk`); fuera de `tsconfig` y ESLint salvo `_shared/` |
 
 ---
 
@@ -176,9 +177,10 @@ Al leer de localStorage, `Price.date` vuelve como **string**: siempre comparar c
 | `/privacidad` | `app/(consulta)/privacidad/page.tsx` | — | Qué se guarda y cómo borrarlo |
 | `/comercio` | `app/comercio/page.tsx` | Inicio (menú propio) | Changuito Comercios (spec 44): pedir el alta o el estado del comercio |
 | `/comercio/local` | `app/comercio/local/page.tsx` | Local | Datos del comercio: Editar, Enviar de nuevo, Cancelar la solicitud, Dar de baja |
-| `/comercio/equipo` | `app/comercio/equipo/page.tsx` | Equipo | Invitación, integrantes, apodo, Sacar y Salir del comercio |
+| `/comercio/equipo` | `app/comercio/equipo/page.tsx` | Equipo | Invitación, integrantes, apodo, Puede subir fotos, Sacar y Salir del comercio |
+| `/comercio/fotos` | `app/comercio/fotos/page.tsx` | Fotos (solo el dueño) | Fotos del comercio (spec 45): Por revisar, Publicadas y Retiradas |
 | `/comercio/unirse` | `app/comercio/unirse/page.tsx` | — | Sumarse a un comercio con el link de invitación (`?c=<código>`) |
-| `/admin` | `app/admin/page.tsx` | — (desde Cuenta, solo con rol admin) | Solicitudes, cambios por revisar y comercios |
+| `/admin` | `app/admin/page.tsx` | — (desde Cuenta, solo con rol admin) | Solicitudes, cambios por revisar, comercios, fotos publicadas y Probar el filtro |
 | otra | `app/not-found.tsx` | — | Redirige a `/` |
 
 ---
@@ -302,6 +304,7 @@ Tokens en `@theme` de `src/app/globals.css` ([SPEC 19](specs/19-restyling-base-y
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel y `.env.local` | App: lectura del catálogo y los precios SEPA (specs 10 y 12) |
 | `SUPABASE_DB_URL` | `.env.local` (lo usan las tareas programadas) y secret de GitHub Actions | ETL SEPA: cadena del *Session pooler* (puerto 5432). **Nunca** con prefijo `NEXT_PUBLIC_` |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Secretos de las Edge Functions (`npx supabase secrets set`), nunca en la app ni en el repositorio | Filtro de fotos y textos (spec 45); sin una, esa capa cuenta como falla. Despliegue y cómo suspender Claude en [`supabase/CLAUDE.md`](supabase/CLAUDE.md) |
 
 - El build no necesita cargar ninguna variable de entorno (`VERCEL` y `VERCEL_ENV` las pone Vercel): sin las de Supabase, la app funciona sin el catálogo
 

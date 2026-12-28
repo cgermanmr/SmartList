@@ -273,6 +273,34 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
   - **UI**: `MerchantProvider` (`comercio/MerchantContext.tsx`) tiene la sesión y el comercio para Inicio, Local y
     Equipo, y vuelve a pedirlo al mostrarse cada página (`useRefreshOnShow`, como mucho cada 2 s); `MerchantGate`
     resuelve sin Supabase, sin sesión, error y sin comercio. En `/cuenta`, `useMyMerchantStore` lo pide aparte.
+- **Filtro automático de fotos y textos** ([SPEC 45](../specs/45-filtro-automatico-de-fotos-y-textos.md)) — lo que
+  publica un comercio pasa por la **Edge Function `filtro`** (Deno, `supabase/functions/filtro/`), el primer código de
+  servidor con secretos: identifica al usuario con su JWT y usa la clave de servicio para las tablas y Storage.
+  - **Dos capas**: OpenAI `omni-moderation-latest` (gratis; si marca, rechaza y no se llama a la segunda) y Claude
+    Haiku 5.5 con salida estructurada (`veredicto`, `motivo`, `detalle`), que mira si la foto es el producto del
+    contexto, si hay personas, texto ofensivo, memes o capturas, y si se ve bien. La combinación es pura y con tests
+    (`supabase/functions/_shared/filtro-reglas.ts`, que Vitest incluye): alguna capa rechaza → **rechazada**; alguna
+    falló (error, sin clave o más de 20 s) → **pendiente**; Claude dice dudosa → **dudosa**; si no → **aprobada**. Los
+    textos: `rechazado`, `sin_revisar` o `aprobado`.
+  - **Fotos**: llegan comprimidas con `compressPhoto` (spec 27). La fila se crea `pendiente` antes de filtrar (cuenta
+    para el límite de 50 por día desde las 0 h de Argentina, `argentinaDayStart`); la aprobada va al bucket público
+    `fotos-comercios`, la dudosa o pendiente al privado `fotos-comercios-pendientes` y la rechazada no se guarda.
+    `/filtro/decidir`: el dueño aprueba (copia al público), rechaza o retira; el admin de El Changuito solo retira.
+  - **Quién sube**: un integrante de un comercio activo con `can_upload_photos`. El trigger
+    `merchant_photos_after_decision` cuenta los rechazos seguidos del autor (una aprobada vuelve a cero); con 3, el
+    empleado pierde el permiso y el dueño se lo devuelve en Equipo. El dueño no se suspende solo: `/admin` lo marca.
+  - **Nombre del comercio**: `MerchantStoreForm` llama a `/filtro/texto` antes de guardar (solo si el nombre cambió;
+    reusa un veredicto de hace menos de 10 minutos). La función anota el veredicto en `moderation_texts`, y
+    `request_merchant_store` / `update_merchant_store` exigen esa fila (mismo usuario y texto, últimos 15 minutos, no
+    rechazada): llamar a la base sin pasar por el filtro falla. El nombre se normaliza igual en los tres lugares
+    (`normalizeStoreName`, `normalizeText`, `merchant_normalize_name`). `sin_revisar` deja guardar y marca
+    `name_check` para el admin.
+  - **App**: `lib/filtro.ts` (tipos, textos de motivos y estados, `filterPhoto` / `filterText` / `decidePhoto` con
+    `supabase.functions.invoke`; los errores de la función llegan en español, sin respuesta "Revisá la conexión"), las
+    URLs firmadas de las pendientes (`pendingPhotoUrls`, solo el dueño por la política de Storage) y públicas de las
+    aprobadas. `MerchantPhotoCard` muestra una foto en Fotos de `/comercio` y en `/admin`.
+  - **Suspender Claude** es borrar el secreto `ANTHROPIC_API_KEY`: todo sigue funcionando con las fotos pendientes
+    para el dueño y los nombres `sin_revisar` (ver `supabase/CLAUDE.md`).
   - **Instalación aparte**: `/comercio/manifest.json` (`buildMerchantManifest` en `lib/app-env.ts`) con `id`,
     `scope` y `start_url` `/comercio`, así Changuito Comercios se instala como otra app; íconos con los colores
     invertidos (y la cinta DEV/LOCAL en tinta) y `apple-icon` propio (`components/AppleIconImage.tsx`, compartido).
@@ -315,7 +343,8 @@ acá está el detalle. Leer la sección del subsistema antes de tocar su código
 ## Modelos de Datos (`src/lib/models.ts`)
 
 Los del comercio (spec 44) no están en `models.ts` ni en el store: `MerchantStoreData`, `MyMerchantStore` y
-`MerchantMember` en `src/lib/merchant.ts`, y `AdminStore` / `AdminChange` en `src/lib/merchant-admin.ts`.
+`MerchantMember` en `src/lib/merchant.ts`, y `AdminStore` / `AdminChange` en `src/lib/merchant-admin.ts`. Los del
+filtro (spec 45), `MerchantPhoto`, `PhotoStatus`, `RejectReason` y `TextVerdict`, en `src/lib/filtro.ts`.
 
 ```typescript
 interface Product {

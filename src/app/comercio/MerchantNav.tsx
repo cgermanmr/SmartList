@@ -1,14 +1,15 @@
 'use client';
 
-import { House, LucideIcon, Store, Users } from 'lucide-react';
+import { House, Images, LucideIcon, Store, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMerchant } from './MerchantContext';
 
-const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
+const LINKS: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
   { href: '/comercio',        label: 'Inicio', icon: House },
   { href: '/comercio/local',  label: 'Local',  icon: Store },
   { href: '/comercio/equipo', label: 'Equipo', icon: Users },
+  { href: '/comercio/fotos',  label: 'Fotos',  icon: Images, ownerOnly: true },   // spec 45: solo el dueño
 ];
 
 function isActive(href: string, pathname: string | null) {
@@ -29,7 +30,7 @@ export function MerchantNavLinks({ pathname }: { pathname: string | null }) {
       aria-label="Comercio"
       className="order-last z-40 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] md:order-none md:border-t-0 md:border-b md:pb-0">
       <div className="mx-auto flex max-w-3xl md:gap-2 md:px-4">
-        {LINKS.map(link => {
+        {LINKS.filter(link => !link.ownerOnly || store.myRole === 'owner').map(link => {
           const active = isActive(link.href, pathname);
           const Icon = link.icon;
           return (

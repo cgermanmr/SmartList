@@ -36,7 +36,7 @@ necesita backend.
 | 06 | [Precios de referencia (SEPA)](features/06-precios-sepa.md) | 1–2 | Hecho (specs 08–12) | Supabase (solo lectura), ETL diario |
 | 07 | [Precios cercanos y extensiones del SEPA](features/07-precios-cercanos-sepa.md) | 1–2 | Hecho (specs 13 y 15–18) | 06, geolocalización; historial: Fase 2 |
 | 08 | [Consulta de precios y aportes de los usuarios](features/08-consulta-y-aportes.md) | 1–2 | Hecho (specs 22–27 y 40–42; la 28, no aprobada) | 07; fotos: cuenta (spec 21) y Storage |
-| 09 | [El Changuito para comercios](features/09-el-changuito-para-comercios.md) | 2–3 | En curso (spec 44 hecha; 45–52 por escribir) | 02, 21, roles, código de servidor con secretos, service worker, cobros |
+| 09 | [El Changuito para comercios](features/09-el-changuito-para-comercios.md) | 2–3 | En curso (specs 44 y 45 hechas; 46–52 por escribir) | 02, 21, roles, código de servidor con secretos, service worker, cobros |
 
 **Estados posibles:** Idea · Analizado · En curso · Parcial · Hecho · Reemplazado.
 
@@ -50,7 +50,7 @@ Piezas que no son features en sí, pero que varios features necesitan. Conviene 
 | **Presentación del producto** (tamaño + unidad) | 01, 02, 06 | Resuelto en la [spec 10](../specs/10-productos-con-codigo-de-barras.md): `size` + `sizeUnit` opcionales en `Product`, cargados a mano o desde el catálogo SEPA. Falta usarlos para comparar $/kg o $/l |
 | **Backend + autenticación** | 03, 05, 09 | Fase 2 del [roadmap](roadmap.md): Supabase |
 | **Roles** (comerciante, empleado, admin) | 05, 09 | Desde la [spec 44](../specs/44-cuenta-de-comercio-local-y-equipo.md): dueño y empleado de un comercio (`merchant_members.role`) y admin en `app_metadata.role`, puesto por SQL |
-| **Código de servidor con secretos** | 09 (filtro de fotos, Web Push, webhooks de pago) | Edge Functions de Supabase o route handlers de Next; hoy no hay ninguno |
+| **Código de servidor con secretos** | 09 (filtro de fotos, Web Push, webhooks de pago) | Edge Functions de Supabase o route handlers de Next. Desde la [spec 45](../specs/45-filtro-automatico-de-fotos-y-textos.md): la Edge Function `filtro`, con los secretos de OpenAI y Anthropic |
 | **Service worker** | 03 (offline), 09 (push) | Hoy la PWA solo tiene `manifest.json` |
 | **Cobros** | 09 (suscripción del comerciante) | Mercado Pago (suscripciones) con webhook; facturación electrónica |
 

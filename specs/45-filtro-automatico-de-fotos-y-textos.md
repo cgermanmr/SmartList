@@ -516,6 +516,18 @@ export interface PhotoContext {
 - **La foto se comprime en el teléfono con `compressPhoto` de la spec 27**: menos datos, sin EXIF y el mismo tamaño
   máximo que el bucket.
 
+Tomadas al implementar:
+
+- **`my_merchant_store` suma `photosToReview`** (solo el dueño) para el aviso de Inicio, sin pedir todas las fotos.
+- **El dueño siempre puede subir**: `can_upload_photos` y la suspensión son solo de los empleados.
+- **La fila se crea `pendiente` antes de filtrar**: cuenta para el límite del día aunque el filtro no responda; si
+  falla la subida del archivo, se borra.
+- **La aprobada por el filtro va directo al bucket público**, sin pasar por pendientes.
+- **El nombre se normaliza igual en la app, la función y la base** (espacios de los extremos fuera y los de adentro
+  juntos), y la base guarda ese nombre: el texto revisado y el guardado son el mismo.
+- **El formulario reusa un veredicto de hace menos de 10 minutos** para el mismo nombre: reintentar después de un
+  error de conexión no gasta otra revisión.
+
 ## Riesgos
 
 | Riesgo | Mitigación |

@@ -1,5 +1,6 @@
 import type { LatLng } from './geo';
 import { draftFromStore, emptyDraft, StoreDraft } from './store-draft';
+import type { MerchantPhotos } from './filtro';
 import { supabase } from './supabase';
 
 // ── Cuenta de comercio, local y equipo (spec 44) ─────────────
@@ -47,6 +48,10 @@ export interface MerchantMember {
   role: MerchantRole;
   joinedAt: string;
   isMe: boolean;
+  /** Puede subir fotos (spec 45). null: de otro integrante, que un empleado no ve */
+  canUploadPhotos: boolean | null;
+  /** Desde cuándo está suspendido por 3 fotos rechazadas seguidas */
+  photoSuspendedAt: string | null;
 }
 
 export interface MyMerchantStore extends Omit<MerchantStoreData, 'phone' | 'cuit'> {
@@ -60,6 +65,7 @@ export interface MyMerchantStore extends Omit<MerchantStoreData, 'phone' | 'cuit
   phone?: string;       // solo el dueño
   cuit?: string;        // solo el dueño
   inviteCode?: string;  // solo el dueño y en activo
+  photosToReview?: number;  // solo el dueño: dudosas y pendientes (spec 45)
 }
 
 // ── Funciones puras ──────────────────────────────────────────
@@ -151,13 +157,21 @@ export function validateMerchantForm(form: MerchantForm): MerchantErrors {
   return errors;
 }
 
+/**
+ * El nombre como lo revisa el filtro y lo guarda la base (spec 45): sin espacios en los extremos y con los de adentro
+ * juntos. La base exige que este mismo texto haya pasado por el filtro
+ */
+export function normalizeStoreName(name: string): string {
+  return name.replace(/\s+/g, ' ').trim();
+}
+
 /** Los datos para la base; solo con un formulario sin errores */
 export function merchantDataFromForm(form: MerchantForm): MerchantStoreData {
   const { draft } = form;
   const barrio = draft.barrio.trim();
   const cuit = normalizePhone(form.cuit);
   return {
-    name: draft.name.trim(),
+    name: normalizeStoreName(draft.name),
     rubro: form.rubro as Rubro,
     address: draft.address.trim(),
     ...(barrio ? { barrio } : {}),
@@ -340,4 +354,16 @@ export async function leaveMerchantStore(): Promise<void> {
 
 export async function setMerchantNickname(nickname: string): Promise<void> {
   await merchantCall('set_merchant_nickname', { p_nickname: nickname.trim() });
+}
+
+// ── Fotos (spec 45) ──────────────────────────────────────────
+
+/** El dueño da o saca el permiso de subir fotos a un empleado; darlo también levanta la suspensión */
+export async function setMemberPhotoUpload(userId: string, allowed: boolean): Promise<void> {
+  await merchantCall('set_member_photo_upload', { p_user_id: userId, p_allowed: allowed });
+}
+
+/** Las fotos del comercio, solo para el dueño (un empleado recibe "Las fotos las revisa el dueño del comercio.") */
+export async function myMerchantPhotos(): Promise<MerchantPhotos> {
+  return merchantCall<MerchantPhotos>('my_merchant_photos');
 }

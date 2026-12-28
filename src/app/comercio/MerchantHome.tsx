@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowLeft, ChevronRight, Store, Users } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Images, Store, UserX, Users } from 'lucide-react';
 import Link from 'next/link';
 import { TONE_CLASS, TONE_ICON } from '@/components/MerchantStatusBadge';
+import { photosToReviewLabel, suspendedMembersLabel } from '@/lib/filtro';
 import { MyMerchantStore, rubroLabel, statusText, statusTone } from '@/lib/merchant';
 
 /** Inicio con comercio: el estado con su motivo, el local y el equipo */
@@ -11,6 +12,9 @@ export default function MerchantHome({ store }: { store: MyMerchantStore }) {
   const Icon = TONE_ICON[tone];
   const { title, detail } = statusText(store);
   const members = store.members.length;
+  // Avisos del dueño (spec 45): fotos por revisar y empleados con la subida suspendida
+  const toReview = store.myRole === 'owner' ? store.photosToReview ?? 0 : 0;
+  const suspended = store.myRole === 'owner' ? store.members.filter(m => m.photoSuspendedAt).length : 0;
 
   return (
     <div className="mx-auto max-w-lg">
@@ -26,6 +30,17 @@ export default function MerchantHome({ store }: { store: MyMerchantStore }) {
           {detail && <p className="mt-1 break-words">{detail}</p>}
         </div>
       </section>
+
+      {(toReview > 0 || suspended > 0) && (
+        <ul className="mt-4 space-y-2">
+          {toReview > 0 && (
+            <li><Notice href="/comercio/fotos" icon={<Images aria-hidden="true" className="size-5 shrink-0" />} text={photosToReviewLabel(toReview)} /></li>
+          )}
+          {suspended > 0 && (
+            <li><Notice href="/comercio/equipo" icon={<UserX aria-hidden="true" className="size-5 shrink-0" />} text={suspendedMembersLabel(suspended)} /></li>
+          )}
+        </ul>
+      )}
 
       <ul className="card mt-4 divide-y divide-gray-200 overflow-hidden">
         <li>
@@ -50,5 +65,16 @@ export default function MerchantHome({ store }: { store: MyMerchantStore }) {
         <ArrowLeft aria-hidden="true" className="size-5" /> Ir a El Changuito
       </Link>
     </div>
+  );
+}
+
+function Notice({ href, icon, text }: { href: string; icon: React.ReactNode; text: string }) {
+  return (
+    <Link href={href}
+      className="flex min-h-14 items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+      {icon}
+      <span className="min-w-0 flex-1">{text}</span>
+      <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
+    </Link>
   );
 }

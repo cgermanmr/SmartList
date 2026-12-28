@@ -112,6 +112,11 @@ export default function PrivacyPage() {
           borra sus datos: quedan por si se reactiva, hasta la baja definitiva, que se pide por mail a la dirección de
           Contacto.
         </p>
+        <p>
+          Las fotos y los nombres que publica el comercio pasan por un filtro automático. Para eso se mandan a OpenAI y
+          a Anthropic, que según sus condiciones para la API no los usan para entrenar sus modelos. Cada foto guarda
+          quién la subió. Las fotos rechazadas se borran y queda solo el motivo.
+        </p>
       </section>
 
       <section className="space-y-2">

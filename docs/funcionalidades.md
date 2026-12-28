@@ -539,8 +539,8 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
 
 ## Changuito Comercios (`/comercio`, [SPEC 44](../specs/44-cuenta-de-comercio-local-y-equipo.md))
 - Área propia con su layout (no hidrata el store): **encabezado amarillo** (`accent-400`) con el logo, "Changuito
-  Comercios", la etiqueta DEV/LOCAL en tinta, el nombre del comercio y la cuenta; menú de 3 pestañas (**Inicio**,
-  **Local**, **Equipo**) que solo aparece con comercio. Se instala aparte: `/comercio/manifest.json` (nombre
+  Comercios", la etiqueta DEV/LOCAL en tinta, el nombre del comercio y la cuenta; menú (**Inicio**, **Local**,
+  **Equipo** y, solo para el dueño, **Fotos**, spec 45) que solo aparece con comercio. Se instala aparte: `/comercio/manifest.json` (nombre
   "Changuito Comercios", `scope` y `start_url` `/comercio`, color `accent-400`), íconos `icon-comercio*.svg` (colores
   invertidos; cinta DEV/LOCAL en tinta) y `comercio/apple-icon.tsx`
 - Sin Supabase: "Changuito Comercios no está disponible". Sin sesión: `SignInForm` (vuelve a
@@ -549,7 +549,13 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
   **punto en el mapa** (obligatorios), barrio, teléfono de contacto (obligatorio, privado), CUIT (opcional, con dígito
   verificador) y "Tu nombre en el comercio". El foco va al primer error. **Enviar solicitud**
 - **Inicio con comercio**: etiqueta de estado con ícono y texto (En revisión, Rechazado, Activo, Suspendido, Dado de
-  baja), qué significa y el motivo si lo hay; links a Local y Equipo; **Ir a El Changuito**
+  baja), qué significa y el motivo si lo hay; links a Local y Equipo; **Ir a El Changuito**. El dueño ve además, en
+  ámbar y con link, "N foto(s) por revisar" (a Fotos) y "N integrante(s) con la subida de fotos suspendida" (a
+  Equipo) (spec 45)
+- **Nombre del comercio** (spec 45): al pedir el alta o cambiar el nombre, el formulario lo pasa por el filtro antes
+  de guardar ("Revisando el nombre…"). Rechazado: "Ese nombre no está permitido. Elegí otro." junto al campo; sin
+  conexión: "No se pudo revisar el nombre. Revisá la conexión."; más de 30 por hora: "Probaste muchos nombres
+  seguidos. Esperá un rato."
 - **Local** (`/comercio/local`): los datos (teléfono y CUIT solo para el dueño). El dueño: **Editar** (en revisión,
   rechazado, activo o suspendido; con el comercio aprobado, el admin ve el cambio), **Enviar de nuevo** (rechazado),
   **Cancelar la solicitud** (en revisión o rechazado; confirma y vuelve a la solicitud) y **Dar de baja el comercio**
@@ -557,7 +563,18 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
 - **Equipo** (`/comercio/equipo`): el dueño, con el comercio activo, ve el **link de invitación** con Copiar,
   Compartir y **Generar link nuevo** (confirma). Integrantes (hasta 10) con "Vos" y "Dueño"; el dueño puede **Sacar** a
   un empleado (confirma; también cambia el link). **Tu nombre en el comercio** editable. El empleado: **Salir del
-  comercio** (confirma). En baja o suspendido, los empleados se conservan sin acceso
+  comercio** (confirma). En baja o suspendido, los empleados se conservan sin acceso. Permiso de fotos (spec 45): el
+  dueño ve en cada empleado el interruptor **Puede subir fotos** (`role="switch"`, 44 px; solo con el comercio activo,
+  si no de solo lectura) y, si está suspendido, "Subida suspendida: 3 fotos rechazadas seguidas"; darle el permiso lo
+  reactiva. El empleado ve en su fila "Podés subir fotos", "El dueño te sacó el permiso de subir fotos" o "Tu subida
+  de fotos está suspendida: 3 fotos rechazadas seguidas. Hablá con el dueño."
+- **Fotos** (`/comercio/fotos`, spec 45, solo el dueño; un empleado ve "Las fotos las revisa el dueño del
+  comercio."): **Por revisar (N)** (dudosas y pendientes de todo el equipo, la más vieja primero, con foto por URL
+  firmada, contexto, autor —"Vos" o "Ex integrante"—, fecha y lo que dijo el filtro o "El filtro no respondió";
+  **Aprobar** y **Rechazar** con motivo), **Publicadas** (la más nueva primero, quién la aprobó; **Retirar** con
+  motivo y confirmación: "La foto deja de publicarse y se borra.") y **Retiradas** (las últimas 20, con motivo y
+  quién: "Vos" o "El Changuito"). Con el comercio suspendido o dado de baja, solo lectura. Estados con color y texto:
+  aprobada verde, dudosa y pendiente ámbar, rechazada y retirada rojo
 - **Unirse** (`/comercio/unirse?c=<código>`): nombre, rubro, barrio y "N integrantes" del comercio; sin sesión, entrar
   primero; "Tu nombre en el comercio" y **Sumarme**. Avisos: link inválido o cambiado, equipo completo, ya
   sos parte de este comercio o de otro
@@ -570,7 +587,14 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
 - **Cambios por revisar**: antes y después de cada campo cambiado en un comercio aprobado; **Revisado**
 - **Comercios**: activos, suspendidos y dados de baja. **Suspender** (activo; motivo obligatorio), **Reactivar**
   (suspendido, o en baja con dueño), **Asignar dueño** (en baja sin dueño: un integrante o un mail con cuenta) y
-  **Baja definitiva** (solo en baja; confirma y borra el comercio y su equipo). La baja la da el dueño, no el admin
+  **Baja definitiva** (solo en baja; confirma y borra el comercio y su equipo). La baja la da el dueño, no el admin. Con
+  el filtro (spec 45), las marcas "El dueño tiene 3 fotos rechazadas seguidas" y "El filtro no revisó el nombre"
+- **Fotos publicadas** (spec 45): las últimas 50 aprobadas de todos los comercios, con el comercio, el autor y quién
+  la aprobó ("El filtro" o "El dueño"); **Retirar** con motivo y confirmación ("La foto deja de publicarse y se borra.
+  El comercio ve que la retiró El Changuito."). El admin no aprueba ni rechaza fotos
+- **Probar el filtro** (spec 45): una foto (comprimida como en el teléfono) con nombre, marca, presentación y código
+  de barras, o un nombre de comercio, y **Probar** ("Revisando…"): lo que dijo cada capa con su tiempo y el resultado.
+  No guarda nada
 
 ## Layout y PWA
 - Las páginas de El Changuito están en el grupo de rutas `(consulta)`, cuyo layout pone header, menú y pie;
@@ -668,4 +692,7 @@ antes de cambiarla. Al implementar un feature, actualizar su sección y *Estado 
   en todos los borrados (spec 43)
 - [x] Cuenta de comercio: solicitud con aprobación del admin, datos del local, equipo de hasta 10 con link de
   invitación, baja lógica y página `/admin`; Changuito Comercios instalable aparte (spec 44)
+- [x] Filtro automático de fotos y nombres de los comercios (OpenAI omni-moderation y Claude Haiku 5.5 en una Edge
+  Function), revisión del dueño en Fotos, permiso y suspensión por empleado, Fotos publicadas y Probar el filtro en
+  `/admin` (spec 45)
 - [ ] Supabase: tiempo real (Fase 2)

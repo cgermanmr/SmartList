@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canEditStore, canInvite, emptyMerchantForm, formatCuit, isValidCuit, MERCHANT_CONTACT, MerchantForm,
   merchantDataFromForm, merchantErrorMessage, merchantFormFrom, merchantInviteUrl, MyMerchantStore, normalizePhone,
+  normalizeStoreName,
   osmLink, rubroLabel, statusLabel, statusText, statusTone, validateMerchantForm, validMerchantNickname, validPhone,
   validStorePoint, whatsappLink,
 } from './merchant';
@@ -116,6 +117,11 @@ describe('merchantDataFromForm / merchantFormFrom', () => {
       name: 'Don Pepe', rubro: 'almacen', address: 'Av. Rivadavia 5100', lat: -34.6, lng: -58.43, phone: '01145678901',
       cuit: '20123456786',
     });
+  });
+
+  it('el nombre queda con los espacios de adentro juntos, como lo revisa el filtro', () => {
+    expect(merchantDataFromForm(form({}, { name: '  Almacén   Don\tPepe ' })).name).toBe('Almacén Don Pepe');
+    expect(normalizeStoreName(' a  b ')).toBe('a b');
   });
 
   it('el formulario de edición trae los datos guardados con el punto marcado', () => {

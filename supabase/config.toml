@@ -414,6 +414,11 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Filtro automático de fotos y textos (spec 45): exige el JWT de una sesión. Secretos OPENAI_API_KEY y
+# ANTHROPIC_API_KEY con `npx supabase secrets set`; se despliega con `npx supabase functions deploy filtro`
+[functions.filtro]
+verify_jwt = true
+
 [analytics]
 enabled = true
 port = 54327

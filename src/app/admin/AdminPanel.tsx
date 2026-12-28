@@ -1,39 +1,47 @@
 'use client';
 
-import { ArrowRight, Check, ExternalLink, MessageCircle, Phone, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, ExternalLink, MessageCircle, Phone, RefreshCw } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import MerchantPhotoCard from '@/components/MerchantPhotoCard';
 import MerchantStatusBadge from '@/components/MerchantStatusBadge';
+import { MerchantPhoto, publicPhotoUrl } from '@/lib/filtro';
 import { formatDateTime } from '@/lib/format';
 import { formatCuit, MAX_MERCHANT_MEMBERS, osmLink, rubroLabel, whatsappLink } from '@/lib/merchant';
 import {
   AdminAction, adminActions, AdminChange, adminSections, AdminStore, assignMerchantOwner, changedFields,
-  deleteMerchantStore, fetchAdminChanges, fetchAdminStores, reviewMerchantChange, setMerchantStatus, validReason,
+  deleteMerchantStore, fetchAdminChanges, fetchAdminRecentPhotos, fetchAdminStores, filterFlags, reviewMerchantChange,
+  setMerchantStatus, validReason,
 } from '@/lib/merchant-admin';
+import FilterTester from './FilterTester';
 
 const TEXT_BUTTON =
   'inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 font-semibold text-primary-700 hover:bg-primary-50 ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50';
 const LINK = 'inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800';
 
-type Data = { stores: AdminStore[]; changes: AdminChange[] };
+type Data = { stores: AdminStore[]; changes: AdminChange[]; photos: MerchantPhoto[] };
 
-/** Las tres listas; cada acción vuelve a pedir todo */
+function fetchAll(): Promise<Data> {
+  return Promise.all([fetchAdminStores(), fetchAdminChanges(), fetchAdminRecentPhotos()])
+    .then(([stores, changes, photos]) => ({ stores, changes, photos }));
+}
+
+/** Las listas de comercios (cada acción vuelve a pedir todo) y Probar el filtro (spec 45) */
 export default function AdminPanel() {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const load = useCallback(async () => {
-    const [stores, changes] = await Promise.all([fetchAdminStores(), fetchAdminChanges()]);
-    setData({ stores, changes });
+    setData(await fetchAll());
     setFailed(false);
   }, []);
 
   useEffect(() => {
     let stale = false;
-    Promise.all([fetchAdminStores(), fetchAdminChanges()]).then(
-      ([stores, changes]) => { if (!stale) { setData({ stores, changes }); setFailed(false); } },
+    fetchAll().then(
+      all => { if (!stale) { setData(all); setFailed(false); } },
       () => { if (!stale) setFailed(true); },
     );
     return () => { stale = true; };
@@ -69,14 +77,27 @@ export default function AdminPanel() {
       <Section id="admin-stores" title={`Comercios (${stores.length})`} empty="Todavía no hay comercios aprobados.">
         {stores.map(store => <StoreCard key={store.id} store={store} onDone={reload} />)}
       </Section>
+
+      <Section id="admin-photos" title={`Fotos publicadas (${data.photos.length})`} empty="Todavía no hay fotos publicadas."
+        hint="Las últimas 50 de todos los comercios. Retirá una solo si el comercio aprobó algo que no corresponde.">
+        {data.photos.map(photo => (
+          <MerchantPhotoCard key={photo.id} photo={photo} imageUrl={publicPhotoUrl(photo)} viewer="admin" actions="withdraw"
+            withdrawMessage="La foto deja de publicarse y se borra. El comercio ve que la retiró El Changuito." onDone={reload} />
+        ))}
+      </Section>
+
+      <FilterTester />
     </div>
   );
 }
 
-function Section({ id, title, empty, children }: { id: string; title: string; empty: string; children: React.ReactNode[] }) {
+function Section({ id, title, empty, hint, children }: {
+  id: string; title: string; empty: string; hint?: string; children: React.ReactNode[];
+}) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-3 text-xl font-semibold">{title}</h2>
+      <h2 id={id} className={`${hint ? '' : 'mb-3 '}text-xl font-semibold`}>{title}</h2>
+      {hint && <p className="mb-3 text-gray-600">{hint}</p>}
       {children.length === 0
         ? <p className="text-gray-600">{empty}</p>
         : <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">{children.map((child, i) => <li key={i}>{child}</li>)}</ul>}
@@ -94,6 +115,7 @@ function StoreCard({ store, onDone }: { store: AdminStore; onDone: () => Promise
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const actions = adminActions(store);
+  const flags = filterFlags(store);
   const whatsapp = whatsappLink(store.phone);
 
   async function run(action: AdminAction, call: () => Promise<void>): Promise<boolean> {
@@ -120,6 +142,15 @@ function StoreCard({ store, onDone }: { store: AdminStore; onDone: () => Promise
         <MerchantStatusBadge status={store.status} />
       </div>
       {store.statusReason && <p className="mt-1 text-sm text-gray-700">Motivo: {store.statusReason}</p>}
+      {flags.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {flags.map(flag => (
+            <li key={flag} className="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-900">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> {flag}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="mt-2 text-gray-700">
         {rubroLabel(store.rubro)} · {store.address}{store.barrio ? `, ${store.barrio}` : ''}
       </p>

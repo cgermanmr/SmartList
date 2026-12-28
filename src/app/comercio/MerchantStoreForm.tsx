@@ -5,16 +5,20 @@ import { FormEvent, useId, useRef, useState } from 'react';
 import AddressField from '@/components/AddressField';
 import PointMapDialog from '@/components/PointMapDialog';
 import { reverseAddress } from '@/lib/address';
+import { filterText, TextVerdict } from '@/lib/filtro';
 import { LatLng } from '@/lib/geo';
 import {
-  MerchantErrors, MerchantField, MerchantForm, merchantDataFromForm, MerchantStoreData, RUBROS, Rubro,
-  validateMerchantForm, validMerchantNickname,
+  MerchantErrors, MerchantField, MerchantForm, merchantDataFromForm, MerchantStoreData, normalizeStoreName, RUBROS,
+  Rubro, validateMerchantForm, validMerchantNickname,
 } from '@/lib/merchant';
 import { applyReverse, chooseSuggestion, mapCenter, markPoint, removePoint, typeAddress, typeBarrio } from '@/lib/store-draft';
 
 const LINK_CLASS = 'inline-flex min-h-11 items-center px-1 text-sm font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500';
 const LABEL = 'mb-1 block font-semibold';
 const HINT = 'mt-1 text-sm text-gray-600';
+
+/** Un nombre revisado hace menos que esto no se vuelve a revisar (la base acepta la revisión por 15 minutos) */
+const NAME_CHECK_REUSE_MS = 10 * 60 * 1000;
 
 /** Orden de los campos: el foco va al primero con error */
 const FIELD_ORDER: MerchantField[] = ['name', 'rubro', 'address', 'barrio', 'point', 'phone', 'cuit'];
@@ -50,6 +54,10 @@ export default function MerchantStoreForm({
   const request = useRef(0);
   const mapButtonRef = useRef<HTMLButtonElement>(null);
   const withNickname = initialNickname !== undefined;
+  // Filtro del nombre (spec 45): la solicitud siempre lo revisa; editar, solo si el nombre cambió
+  const [checkingName, setCheckingName] = useState(false);
+  const lastCheck = useRef<{ name: string; verdict: TextVerdict; at: number } | null>(null);
+  const savedName = withNickname ? null : normalizeStoreName(initial.draft.name);
   const { draft } = form;
   const { point } = draft;
 
@@ -59,8 +67,9 @@ export default function MerchantStoreForm({
     setErrors(e => (e[field] ? { ...e, [field]: undefined } : e));
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (checkingName) return;
     const next: MerchantErrors & { nickname?: string } = validateMerchantForm(form);
     if (withNickname && !validMerchantNickname(nickname)) next.nickname = 'Escribí tu nombre en el comercio';
     setErrors(next);
@@ -70,7 +79,36 @@ export default function MerchantStoreForm({
       (first === 'point' ? mapButtonRef.current : document.getElementById(fieldId(first)))?.focus();
       return;
     }
-    onSubmit(merchantDataFromForm(form), nickname.trim());
+    const data = merchantDataFromForm(form);
+    if (data.name !== savedName) {
+      const problem = await checkName(data.name);
+      if (problem) {
+        setErrors(e => ({ ...e, name: problem }));
+        document.getElementById(fieldId('name'))?.focus();
+        return;
+      }
+    }
+    onSubmit(data, nickname.trim());
+  }
+
+  /** Pasa el nombre por el filtro; devuelve el error para mostrar junto al campo, o null si se puede guardar */
+  async function checkName(name: string): Promise<string | null> {
+    const previous = lastCheck.current;
+    let verdict = previous && previous.name === name && Date.now() - previous.at < NAME_CHECK_REUSE_MS
+      ? previous.verdict
+      : null;
+    if (!verdict) {
+      setCheckingName(true);
+      try {
+        verdict = (await filterText('nombre_comercio', name, 'comercio')).verdict;
+        lastCheck.current = { name, verdict, at: Date.now() };
+      } catch (e) {
+        return (e as Error).message;
+      } finally {
+        setCheckingName(false);
+      }
+    }
+    return verdict === 'rechazado' ? 'Ese nombre no está permitido. Elegí otro.' : null;
   }
 
   // ── Punto ──────────────────────────────────────────────────
@@ -115,7 +153,7 @@ export default function MerchantStoreForm({
   } : {});
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={e => void submit(e)} noValidate className="space-y-4">
       <div>
         <label htmlFor={fieldId('name')} className={LABEL}>Nombre del comercio</label>
         <input id={fieldId('name')} value={draft.name} maxLength={60} autoComplete="organization"
@@ -215,8 +253,10 @@ export default function MerchantStoreForm({
       )}
 
       <div className="flex gap-2 pt-1">
-        <button type="submit" disabled={busy} className="btn-primary flex-1">{busy ? busyLabel : submitLabel}</button>
-        {onCancel && <button type="button" onClick={onCancel} disabled={busy} className="btn-secondary">Cancelar</button>}
+        <button type="submit" disabled={busy || checkingName} className="btn-primary flex-1">
+          {checkingName ? 'Revisando el nombre…' : busy ? busyLabel : submitLabel}
+        </button>
+        {onCancel && <button type="button" onClick={onCancel} disabled={busy || checkingName} className="btn-secondary">Cancelar</button>}
       </div>
       {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
 

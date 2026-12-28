@@ -1,6 +1,6 @@
 # 09 — El Changuito para comercios
 
-- **Estado:** En curso (spec 44 hecha; specs 45–52 por escribir)
+- **Estado:** En curso (specs 44 y 45 hechas; specs 46–52 por escribir)
 - **Fase:** 2–3 (requiere backend, roles, código de servidor con secretos y cobros)
 
 > Analizado el 11/12/2026. Reúne y reemplaza al [feature 04](04-promociones-comercios.md) (promociones y productos de
@@ -85,7 +85,7 @@ Por etapas:
 | Spec | Nombre | Qué hace | Depende de |
 |---|---|---|---|
 | 44 | [Cuenta de comercio, local y equipo](../../specs/44-cuenta-de-comercio-local-y-equipo.md) (hecha) | Rol de comerciante; solicitud y aprobación manual; local con dirección y punto (spec 35); invitar empleados con cuenta propia y rol `empleado`; área `/comercio` con layout, nav y manifest propios | 21, 35 |
-| 45 | Filtro automático de fotos y textos | Edge Function con omni-moderation y Claude con visión; buckets de pendientes y de públicas; cola de revisión manual con rol admin; autor de cada foto, límites y suspensión por empleado; "Denunciar" | 44, 27 |
+| 45 | [Filtro automático de fotos y textos](../../specs/45-filtro-automatico-de-fotos-y-textos.md) (hecha) | Edge Function con omni-moderation y Claude Haiku 5.5 con visión; buckets de pendientes y de públicas; las dudosas y pendientes las revisa **el dueño del comercio** (no el admin, que solo puede retirar una publicada); autor de cada foto, 50 por día y suspensión por empleado; el nombre del comercio pasa por el filtro. "Denunciar" queda para la spec 47 | 44, 27 |
 | 46 | Precios y productos del comercio | Escanear y cargar precios; alta de productos sin EAN o fuera del catálogo, con foto (por el filtro de la 45); carga seguida al estilo de la spec 41; datos en Supabase | 44, 45, 11, 41 |
 | 47 | Comercios adheridos en la consulta | Tercera fuente en Comercios cercanos, "¿Cuánto sale acá?", el detalle, el mapa y "¿Dónde conviene el carrito?"; orden neutral; "Denunciar precio" | 46, 15, 16, 25 |
 | 48 | Comparar con la zona | Por producto con EAN: el precio del comercio frente al mínimo y la mediana de las sucursales del SEPA cercanas a su punto; "Más caro que la zona en N productos" | 46, 13 |
@@ -270,7 +270,8 @@ interface MerchantSubscription { // merchant_subscriptions
 }
 ```
 
-Más `push_subscriptions` (spec 51) y la cola de revisión de fotos (spec 45).
+Más `push_subscriptions` (spec 51). Las fotos y los veredictos de textos (spec 45) están en `merchant_photos` y
+`moderation_texts` (ver `supabase/CLAUDE.md`).
 
 ## UI/UX
 
@@ -331,8 +332,8 @@ Comercios cercanos
 - ¿Cuántos empleados por comercio?
 - ¿Un comercio con varias sucursales es una cuenta o varias?
 - ¿Cuánto vale un precio del comercio sin actualizar? ¿Se oculta después de N días?
-- ¿El filtro de fotos usa Claude Opus 5.5 o alcanza con Haiku 5.5? Probar con un juego de fotos reales y de bromas
-  antes de elegir.
+- ~~¿El filtro de fotos usa Claude Opus 5.5 o alcanza con Haiku 5.5?~~ Resuelta en la spec 45: Haiku 5.5, con
+  **Probar el filtro** en `/admin` para revisar fotos reales y de bromas; lo dudoso lo decide el dueño del comercio.
 - ¿Cómo se resuelven las denuncias de precios ("este precio no es el de la góndola")? ¿Pesan los votos de los vecinos
   (spec 23)?
 - Términos de uso para comercios (licencia de las fotos, responsabilidad por lo publicado) y texto nuevo en

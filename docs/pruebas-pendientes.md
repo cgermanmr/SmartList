@@ -327,6 +327,40 @@ nunca la real), la 100 y la 101.
       y abre en `/comercio`), aparte de El Changuito. En el iPhone, el ícono de "Agregar a pantalla de inicio".
 - [ ] **101.** Entrar con Google o con el mail desde `/comercio` y desde `/comercio/unirse`: vuelve a la misma página.
 
+### Filtro automático de fotos y textos (spec 45)
+
+Antes de probar, en este orden (comandos en `supabase/CLAUDE.md`): aplicar `20261213110739_filtro.sql`, cargar
+`OPENAI_API_KEY` y `ANTHROPIC_API_KEY`, poner el límite de gasto mensual en la consola de Anthropic, desplegar la
+función `filtro` y, recién después, aplicar `20261213110740_filtro_nombre.sql`.
+
+Verificado en la computadora: la lógica pura del filtro (27 pruebas), las funciones de la base en un Postgres local
+(suspensión al tercer rechazo del empleado y no del dueño, una aprobada vuelve a cero, permisos, URL firmada solo para
+el dueño, el nombre exige el veredicto de los últimos 15 minutos); la interfaz a 375 px con la base y la función
+simuladas (Fotos, Equipo, Inicio, `/admin` y el formulario del nombre).
+
+- [x] **102.** En `/admin`, **Probar el filtro** con la foto de un producto y su nombre: muestra las dos capas y
+      "Aprobada". Con una captura de pantalla o un meme: "Rechazada" o "Dudosa", nunca "Aprobada". Con la foto de un
+      producto y el nombre de otro: "Rechazada" (No parece el producto) o "Dudosa". No quedan filas ni archivos.
+- [x] **103.** **Probar el filtro** con un nombre de comercio común y con un insulto del lunfardo.
+- [ ] **104.** Con la cuenta de un empleado, subir una foto con `curl` (modo comercio): aprobada, queda en
+      `fotos-comercios` y se abre sin sesión; rechazada, sin archivo y con su motivo. Un empleado y el admin reciben
+      error al aprobar con `/decidir`; un empleado no puede pedir la URL firmada de una pendiente.
+- [ ] **105.** Tres rechazos seguidos de un empleado: pierde **Puede subir fotos**, lo ve en Equipo y el dueño ve el
+      aviso en Inicio y en Equipo; el dueño le devuelve el permiso y vuelve a subir. Con rechazo, aprobada y rechazo,
+      no queda suspendido.
+- [ ] **106.** Tres rechazos seguidos del dueño: `/admin` muestra "El dueño tiene 3 fotos rechazadas seguidas" y el
+      dueño sigue subiendo.
+- [ ] **107.** En Fotos, el dueño aprueba una dudosa (pasa al bucket público), rechaza otra (se borra el archivo) y
+      retira una publicada (deja de abrirse pasada la caché y aparece en Retiradas con "Vos"). El admin retira otra
+      desde **Fotos publicadas**: el dueño la ve con "El Changuito".
+- [ ] **108.** Pedir un comercio con un insulto como nombre: "Ese nombre no está permitido. Elegí otro." y no se crea.
+      Llamar a `request_merchant_store` desde la consola del navegador sin pasar por el filtro: "Falta revisar el
+      nombre. Probá de nuevo."
+- [ ] **109.** Con `ANTHROPIC_API_KEY` borrada: una foto queda pendiente ("El filtro no respondió" en Por revisar) y un
+      nombre se guarda con la marca "El filtro no revisó el nombre" en `/admin`; al volver a cargar la clave, el filtro
+      usa Claude de nuevo.
+- [ ] **110.** La foto 51 del día de un integrante y la revisión de texto 31 de la hora reciben sus avisos.
+
 ## Resultados
 
 Pruebas del 25/11/2026 en la computadora (Chrome, build local de `dev` con la base real de Precios Claros, sin
@@ -356,3 +390,5 @@ cuenta). La cámara, el GPS, la falta de permisos y las fallas de red se simular
 | 96 | 12/12 | Parcial: el link aparece solo con el comercio activo; la vista previa abre sin sesión; Generar link nuevo invalida el anterior; con el propio link, "Ya sos parte de este equipo". La base rechaza pedir otro comercio y unirse con un link inválido, `anon` no puede llamar a `admin_*` y nadie lee las tablas directo. Falta la segunda cuenta (sumarse, no ver teléfono ni CUIT, Sacar). |
 | 97 | 12/12 | Bien: nombre y teléfono antes y después; Revisado la saca. |
 | 98 | 12/12 | Bien: Suspender con motivo (el dueño lo ve), Reactivar, baja del dueño (con confirmación), Reactivar con el mismo equipo, otra baja y Baja definitiva (confirma; la base queda sin filas de comercios). En `/cuenta`, la sección Comercio, Administración y la línea de ¿Borrar tu cuenta? con el comercio real. |
+| 102 | 28/12 | Bien, con la función desplegada y las dos claves, en el build de desarrollo: Probar el filtro con fotos dio lo esperado en las dos capas; la base queda sin filas de fotos ni de textos y sin archivos en los buckets. |
+| 103 | 28/12 | Bien: un nombre común aprobado y un insulto rechazado. |

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Edge Function en Deno (imports npm: y APIs de Deno); su lógica pura, en _shared/, sí se revisa
+    "supabase/functions/filtro/**",
   ]),
 ]);
 
