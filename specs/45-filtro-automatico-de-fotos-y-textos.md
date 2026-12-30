@@ -1,6 +1,6 @@
 # SPEC 45 — Filtro automático de fotos y textos
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** [SPEC 27](27-fotos-propias.md), [SPEC 44](44-cuenta-de-comercio-local-y-equipo.md)
 > **Fecha:** 2026-12-12
 > **Objetivo:** Que toda foto y todo nombre que publique un comercio pasen antes por un filtro automático de dos
